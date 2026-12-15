@@ -1,23 +1,8 @@
-# Ramius AI Consulting Landing Page
+# muse-demo
 
-A modern, responsive landing page for an AI consulting company.
+구름이(Muse)가 만든 프로젝트 모음입니다.
 
-## Files
+- **project-1/** — AI 컨설팅 회사 랜딩 페이지
+- **project-2/** — 새총 대작전 (Slingshot Siege), 물리 기반 새총 게임
 
-- `index.html` — page structure and content
-- `styles.css` — responsive layout, dark theme, and animations
-- `script.js` — mobile menu, scroll reveal, animated counters, and contact form validation
-
-## Run locally
-
-Open `index.html` in a browser, or serve the folder:
-
-```bash
-python3 -m http.server 8000
-```
-
-Then visit http://localhost:8000
-
-## Notes
-
-The contact form is a front-end demo and does not send data to a server yet.
+GitHub Pages에서 각 프로젝트를 바로 실행할 수 있습니다.
