@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ramius AI Consulting — Practical AI for Growing Companies</title>
+  <meta name="description" content="Ramius AI Consulting helps companies adopt AI agents, automation, and data workflows with measurable results." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="#top" aria-label="Ramius AI Consulting home">
+      <span class="logo-mark">R</span>
+      <span>Ramius AI</span>
+    </a>
+    <button class="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">
+      <span></span><span></span><span></span>
+    </button>
+    <nav id="main-nav" class="main-nav">
+      <a href="#services">Services</a>
+      <a href="#process">Process</a>
+      <a href="#results">Results</a>
+      <a href="#contact" class="nav-cta">Book a call</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy reveal">
+        <p class="eyebrow">AI consulting for real operations</p>
+        <h1>Turn AI experiments into everyday business results.</h1>
+        <p class="lead">
+          We design, build, and deploy AI agents and automation workflows that save time,
+          reduce repetitive work, and help your team focus on customers.
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" href="#contact">Start with a free assessment</a>
+          <a class="button secondary" href="#services">Explore services</a>
+        </div>
+        <ul class="hero-points">
+          <li>No-code and custom-code options</li>
+          <li>Security-first implementation</li>
+          <li>Training for your team</li>
+        </ul>
+      </div>
+      <div class="hero-card reveal" aria-label="Example AI workflow dashboard">
+        <div class="card-header">
+          <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+          <strong>AI Operations Dashboard</strong>
+        </div>
+        <div class="metric-grid">
+          <div class="metric"><span>Hours saved / week</span><strong data-count="38">0</strong></div>
+          <div class="metric"><span>Tasks automated</span><strong data-count="126">0</strong></div>
+          <div class="metric"><span>Response time</span><strong>-64%</strong></div>
+          <div class="metric"><span>Team adoption</span><strong data-count="92" data-suffix="%">0</strong></div>
+        </div>
+        <div class="workflow">
+          <div class="workflow-step active">Customer inquiry received</div>
+          <div class="workflow-step">AI drafts reply &amp; summary</div>
+          <div class="workflow-step">Human approves in one click</div>
+          <div class="workflow-step">CRM updated automatically</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="services" class="section">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Services</p>
+        <h2>What we can build with you</h2>
+        <p>Start small, prove value quickly, then scale what works.</p>
+      </div>
+      <div class="cards">
+        <article class="card reveal">
+          <div class="icon">🤖</div>
+          <h3>AI Agents</h3>
+          <p>Custom assistants for support, sales, research, and internal knowledge search.</p>
+          <ul><li>Chat and email agents</li><li>Document Q&amp;A</li><li>Human approval flows</li></ul>
+        </article>
+        <article class="card reveal">
+          <div class="icon">⚙️</div>
+          <h3>Workflow Automation</h3>
+          <p>Connect your tools and remove repetitive copy-paste work from daily operations.</p>
+          <ul><li>Slack, Discord, Notion, CRM</li><li>Reports and alerts</li><li>Data entry automation</li></ul>
+        </article>
+        <article class="card reveal">
+          <div class="icon">🧭</div>
+          <h3>AI Strategy &amp; Training</h3>
+          <p>A practical roadmap, tool selection, and hands-on training for your whole team.</p>
+          <ul><li>Opportunity audit</li><li>Vendor comparison</li><li>Team workshops</li></ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="process" class="section alt">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Process</p>
+        <h2>From idea to working system in weeks</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><strong>01 · Assess</strong><span>We map your workflows and find the highest-value AI opportunities.</span></li>
+        <li class="reveal"><strong>02 · Prototype</strong><span>You see a working prototype with your real data and tools.</span></li>
+        <li class="reveal"><strong>03 · Deploy</strong><span>We launch safely with permissions, logs, and human approval where needed.</span></li>
+        <li class="reveal"><strong>04 · Improve</strong><span>We measure results, train your team, and expand what works.</span></li>
+      </ol>
+    </section>
+
+    <section id="results" class="section">
+      <div class="section-heading reveal">
+        <p class="eyebrow">Results</p>
+        <h2>Built for measurable outcomes</h2>
+      </div>
+      <div class="testimonials">
+        <blockquote class="reveal">
+          “Our support team now answers routine questions in minutes instead of hours.
+          The approval flow keeps us in control.”
+          <cite>— Operations Manager, B2B SaaS</cite>
+        </blockquote>
+        <blockquote class="reveal">
+          “Weekly reporting used to take half a day. Now the draft arrives automatically
+          every Monday morning.”
+          <cite>— Founder, Professional Services</cite>
+        </blockquote>
+      </div>
+    </section>
+
+    <section id="contact" class="section contact">
+      <div class="contact-copy reveal">
+        <p class="eyebrow">Contact</p>
+        <h2>Tell us where AI could save your team time.</h2>
+        <p>Send a short message and we will reply with next steps and a simple assessment plan.</p>
+      </div>
+      <form id="contact-form" class="contact-form reveal" novalidate>
+        <label>
+          Name
+          <input type="text" name="name" autocomplete="name" required placeholder="Your name" />
+        </label>
+        <label>
+          Work email
+          <input type="email" name="email" autocomplete="email" required placeholder="you@company.com" />
+        </label>
+        <label>
+          What would you like to automate?
+          <textarea name="message" rows="4" required placeholder="Example: customer support replies, weekly reports, document search..."></textarea>
+        </label>
+        <button class="button primary" type="submit">Request assessment</button>
+        <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>© <span id="year"></span> Ramius AI Consulting</span>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
