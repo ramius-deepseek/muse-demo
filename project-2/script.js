@@ -52,7 +52,7 @@ const LEVELS = [
 let levelIdx = 0, score = 0, queue = [], blocks = [], pigs = [],
     projectiles = [], particles = [], floaters = [],
     aiming = null, flying = null, state = "aim", settleTimer = 0,
-    soundOn = true, shake = 0, clouds = [];
+    soundOn = true, shake = 0, clouds = [], camX = 0, banner = null;
 
 for (let i = 0; i < 7; i++)
   clouds.push({ x: Math.random() * W, y: 30 + Math.random() * 110, s: 0.6 + Math.random(), v: 0.15 + Math.random() * 0.25 });
@@ -77,11 +77,12 @@ function beep(freq, dur, type = "sine", vol = 0.15, slide = 0) {
 function loadLevel(idx) {
   const lv = LEVELS[idx];
   queue = [...lv.birds];
-  blocks = lv.blocks.map(([x, y, w, h, m]) => ({ x, y, w, h, m, hp: MATERIALS[m].hp, vy: 0, dead: false }));
-  pigs = lv.pigs.map(([x, y, r]) => ({ x, y, r, hp: 40, vy: 0, dead: false, blink: Math.random() * 200 }));
+  blocks = lv.blocks.map(([x, y, w, h, m]) => ({ x, y, w, h, m, hp: MATERIALS[m].hp, vy: 0, vx: 0, angle: 0, av: 0, dead: false }));
+  pigs = lv.pigs.map(([x, y, r]) => ({ x, y, r, hp: 40, vy: 0, vx: 0, angle: 0, av: 0, dead: false, blink: Math.random() * 200 }));
   projectiles = []; particles = []; floaters = [];
   flying = null; aiming = null; state = "aim"; settleTimer = 0;
   document.getElementById("overlay").classList.add("hidden");
+  camX = 0; banner = { text: "레벨 " + (idx + 1), life: 110 };
   updateHud();
 }
 function updateHud() {
@@ -111,12 +112,14 @@ function explode(x, y, radius, dmg) {
   for (const b of blocks) {
     if (b.dead) continue;
     const d = Math.hypot(b.x - x, b.y - y);
-    if (d < radius) damageBlock(b, dmg * (1 - d / radius) + 20);
+    if (d < radius) { damageBlock(b, dmg * (1 - d / radius) + 20);
+      b.vx += (b.x - x) / (d + 20) * 7; b.vy -= 3.5; b.av += (Math.random() - 0.5) * 0.22; }
   }
   for (const p of pigs) {
     if (p.dead) continue;
     const d = Math.hypot(p.x - x, p.y - y);
-    if (d < radius) damagePig(p, dmg * (1 - d / radius) + 25);
+    if (d < radius) { damagePig(p, dmg * (1 - d / radius) + 25);
+      p.vx += (p.x - x) / (d + 20) * 8; p.vy -= 4; p.av += (Math.random() - 0.5) * 0.3; }
   }
 }
 function damageBlock(b, dmg) {
@@ -189,6 +192,8 @@ function stepProjectile(p) {
   for (const b of blocks) {
     if (b.dead || !circleRectHit(p, b)) continue;
     damageBlock(b, speed * 9 * spec.power);
+    b.av += ((p.y - b.y) * p.vx - (p.x - b.x) * p.vy) * 0.00045 * spec.power;
+    b.vx += p.vx * 0.16 * spec.power;
     if (b.dead) { p.vx *= 0.72; p.vy *= 0.72; }
     else { p.vx *= -0.25; p.vy *= 0.4; p.x += p.vx * 2; }
     if (p.type === "black" && !p.abilityUsed) { p.abilityUsed = true; explode(p.x, p.y, 125, 170); p.rest = 999; }
@@ -197,6 +202,7 @@ function stepProjectile(p) {
     if (pig.dead) continue;
     if (Math.hypot(p.x - pig.x, p.y - pig.y) < p.r + pig.r) {
       damagePig(pig, speed * 10 * spec.power + 15);
+      pig.vx += p.vx * 0.35; pig.av += p.vx * 0.012;
       p.vx *= 0.55; p.vy *= 0.55;
       if (p.type === "black" && !p.abilityUsed) { p.abilityUsed = true; explode(p.x, p.y, 125, 170); p.rest = 999; }
     }
@@ -222,18 +228,32 @@ function stepFalling(obj, halfH, onLand) {
     const top = b.y - b.h / 2;
     if (overlapX && top >= bottom - 6 && top < support) support = top;
   }
+  obj.x += obj.vx || 0;
+  obj.vx = (obj.vx || 0) * 0.92;
+  obj.angle = (obj.angle || 0) + (obj.av || 0);
+  obj.av = (obj.av || 0) * 0.94;
   if (bottom < support - 1) {
     obj.vy += GRAV; obj.y += obj.vy;
     if (obj.y + halfH >= support) {
       obj.y = support - halfH;
       if (obj.vy > 5) onLand((obj.vy - 4) * 14);
+      if (Math.abs(obj.av) > 0.02) obj.av *= -0.35; else obj.av = 0;
       obj.vy = 0;
     }
-  } else obj.vy = 0;
+  } else {
+    obj.vy = 0;
+    /* 착지 후 가까운 직각으로 서서히 정렬 */
+    const target = Math.round(obj.angle / (Math.PI / 2)) * (Math.PI / 2);
+    obj.angle += (target - obj.angle) * 0.08;
+  }
 }
 function step() {
   for (const c of clouds) { c.x += c.v; if (c.x > W + 90) c.x = -90; }
   if (shake > 0) shake *= 0.85;
+  const focus = flying && state === "fly" ? flying.x : 480;
+  const targetCam = Math.max(0, Math.min(240, focus - 430));
+  camX += (targetCam - camX) * 0.045;
+  if (banner && --banner.life <= 0) banner = null;
 
   projectiles = projectiles.filter(p => p.rest < 70);
   for (const p of projectiles) stepProjectile(p);
@@ -285,8 +305,22 @@ function showOverlay(title, stars, text) {
 function drawBird(x, y, type, angle = 0) {
   const s = BIRDS[type];
   ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-  ctx.fillStyle = s.color;
+  ctx.fillStyle = "#263238"; /* 꼬리깃 */
+  for (const a of [-0.5, -0.15, 0.2]) {
+    ctx.save(); ctx.rotate(Math.PI + a);
+    ctx.beginPath(); ctx.ellipse(s.r * 1.05, 0, s.r * 0.55, s.r * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const grad = ctx.createRadialGradient(-s.r * 0.35, -s.r * 0.4, s.r * 0.2, 0, 0, s.r * 1.15);
+  grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.25, s.color); grad.addColorStop(1, s.color);
+  ctx.fillStyle = grad;
   ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1.5; ctx.stroke();
+  const flap = Math.sin(performance.now() / 90) * 0.35;
+  ctx.fillStyle = s.color; /* 날개 */
+  ctx.save(); ctx.translate(-s.r * 0.25, s.r * 0.1); ctx.rotate(-0.5 + flap);
+  ctx.beginPath(); ctx.ellipse(-s.r * 0.35, 0, s.r * 0.62, s.r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
   ctx.fillStyle = s.belly;
   ctx.beginPath(); ctx.ellipse(2, s.r * 0.45, s.r * 0.55, s.r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#fff";
@@ -302,7 +336,7 @@ function drawBird(x, y, type, angle = 0) {
   ctx.restore();
 }
 function drawPig(p) {
-  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle || 0);
   ctx.fillStyle = "#7cb342";
   ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#558b2f";
@@ -332,7 +366,7 @@ function drawPig(p) {
 }
 function drawBlock(b) {
   const m = MATERIALS[b.m];
-  ctx.save(); ctx.translate(b.x, b.y);
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle || 0);
   ctx.fillStyle = m.color;
   ctx.strokeStyle = m.edge; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, 3); ctx.fill(); ctx.stroke();
@@ -340,6 +374,20 @@ function drawBlock(b) {
     ctx.fillStyle = "#fff"; ctx.font = "bold 15px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("TNT", 0, 0);
+  } else if (b.m === "wood") {
+    ctx.strokeStyle = "rgba(90,55,20,.55)"; ctx.lineWidth = 1.4;
+    const horiz = b.w >= b.h;
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath();
+      if (horiz) { ctx.moveTo(-b.w/2 + 3, i * b.h / 4); ctx.quadraticCurveTo(0, i * b.h / 4 + 2, b.w/2 - 3, i * b.h / 4); }
+      else { ctx.moveTo(i * b.w / 4, -b.h/2 + 3); ctx.quadraticCurveTo(i * b.w / 4 + 2, 0, i * b.w / 4, b.h/2 - 3); }
+      ctx.stroke();
+    }
+  } else if (b.m === "stone") {
+    ctx.fillStyle = "rgba(255,255,255,.22)";
+    ctx.beginPath(); ctx.ellipse(-b.w/5, -b.h/5, Math.min(9, b.w/4), Math.min(5, b.h/4), -0.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,.16)";
+    ctx.beginPath(); ctx.ellipse(b.w/5, b.h/5, Math.min(8, b.w/4), Math.min(4, b.h/4), -0.5, 0, Math.PI*2); ctx.fill();
   } else if (b.m === "glass") {
     ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-b.w / 2 + 4, b.h / 2 - 4); ctx.lineTo(b.w / 2 - 4, -b.h / 2 + 4); ctx.stroke();
@@ -373,8 +421,19 @@ function draw() {
   ctx.beginPath(); ctx.ellipse(240, GROUND + 26, 340, 92, 0, Math.PI, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "#7cb342";
   ctx.beginPath(); ctx.ellipse(760, GROUND + 30, 400, 110, 0, Math.PI, Math.PI * 2); ctx.fill();
+  /* 나무 (시차 배경) */
+  for (let i = 0; i < 6; i++) {
+    const tx = ((i * 190 + 60 - camX * 0.35) % (W + 160) + W + 160) % (W + 160) - 80;
+    ctx.fillStyle = "#6d4c41"; ctx.fillRect(tx - 5, GROUND - 58, 10, 58);
+    ctx.fillStyle = "#43a047";
+    ctx.beginPath(); ctx.arc(tx, GROUND - 84, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#66bb6a";
+    ctx.beginPath(); ctx.arc(tx - 20, GROUND - 62, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(tx + 20, GROUND - 62, 22, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.fillStyle = "#66bb4a"; ctx.fillRect(-12, GROUND, W + 24, H - GROUND + 12);
   ctx.fillStyle = "#8d6e63"; ctx.fillRect(-12, GROUND + 14, W + 24, H - GROUND);
+  ctx.save(); ctx.translate(-camX, 0);
 
   /* 새총 */
   ctx.strokeStyle = "#6d4c41"; ctx.lineWidth = 9; ctx.lineCap = "round";
@@ -403,6 +462,13 @@ function draw() {
     queue.slice(1).forEach((t, i) => drawBird(34 + i * 38, GROUND - BIRDS[t].r, t));
   }
 
+  ctx.fillStyle = "rgba(0,0,0,.16)";
+  for (const b of blocks) if (!b.dead) {
+    ctx.beginPath(); ctx.ellipse(b.x, GROUND + 7, b.w * 0.55, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const p of pigs) if (!p.dead) {
+    ctx.beginPath(); ctx.ellipse(p.x, GROUND + 7, p.r * 0.9, 6, 0, 0, Math.PI * 2); ctx.fill();
+  }
   for (const b of blocks) if (!b.dead) drawBlock(b);
   for (const p of pigs) if (!p.dead) drawPig(p);
 
@@ -426,6 +492,14 @@ function draw() {
     ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
   }
   ctx.globalAlpha = 1;
+  ctx.restore(); /* 카메라 */
+  if (banner) {
+    ctx.globalAlpha = Math.min(1, banner.life / 30);
+    ctx.font = "bold 52px sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(20,40,80,.65)"; ctx.lineWidth = 8;
+    ctx.strokeText(banner.text, W / 2, 150); ctx.fillText(banner.text, W / 2, 150);
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 }
 function loop() { step(); draw(); requestAnimationFrame(loop); }
