@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>새총 대작전 — Slingshot Siege</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>🐦 새총 대작전 <span>Slingshot Siege</span></h1>
+  <div class="hud">
+    <div>레벨 <b id="levelLabel">1</b></div>
+    <div>점수 <b id="scoreLabel">0</b></div>
+    <div>남은 새 <b id="birdsLabel"></b></div>
+    <button id="restartBtn" type="button">↻ 다시</button>
+    <button id="soundBtn" type="button">🔊</button>
+  </div>
+</header>
+<main>
+  <canvas id="game" width="960" height="540"></canvas>
+  <div id="overlay" class="hidden">
+    <div class="card">
+      <h2 id="overlayTitle"></h2>
+      <div id="stars"></div>
+      <p id="overlayText"></p>
+      <div class="row">
+        <button id="retryBtn" type="button">다시 하기</button>
+        <button id="nextBtn" type="button">다음 레벨 →</button>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  <p><b>조작:</b> 새를 뒤로 당겨 놓으면 발사 · 날아가는 중에 화면을 누르면 특수 능력 발동</p>
+  <p>🔴 빨강: 기본 &nbsp; 🔵 파랑: 3갈래로 분리 &nbsp; 🟡 노랑: 급가속 &nbsp; ⚫ 검정: 폭발 &nbsp; 🧨 TNT 상자를 맞히면 대폭발!</p>
+</footer>
+<script src="script.js"></script>
+</body>
+</html>
