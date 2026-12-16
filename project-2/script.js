@@ -1,12 +1,12 @@
 "use strict";
 /* 새총 대작전 (Slingshot Siege)
-   물리 기반 새총 게임: 3개 레벨, 4종 새 특수 능력, 파괴 가능한 구조물,
+   물리 기반 새총 게임: 6개 레벨, 4종 새 특수 능력, 파괴 가능한 구조물,
    TNT 폭발, 파티클, 점수·별점, 효과음(WebAudio) */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const W = 960, H = 540, GROUND = 500;
 const GRAV = 0.45;
-const SLING = { x: 150, y: 430 };
+const SLING = { x: 190, y: 430 }; /* 최대한 당겨도 화면 왼쪽 밖으로 나가지 않게 앞쪽에 배치 */
 
 const BIRDS = {
   red:    { color: "#e53935", belly: "#ffcdd2", r: 17, power: 1.0, name: "빨강" },
@@ -23,14 +23,14 @@ const MATERIALS = {
 
 /* 블록: [x, y, w, h, 재질]  (x,y = 중심) / 돼지: [x, y, 반지름] */
 const LEVELS = [
-  { birds: ["red", "red", "blue"],
+  { name: "첫 구조물", birds: ["red", "red", "blue"],
     blocks: [
       [700,470,16,60,"wood"],[760,470,16,60,"wood"],[730,432,110,14,"wood"],
       [730,402,16,46,"glass"],[730,372,80,12,"wood"],
       [850,470,16,60,"wood"],[850,432,70,14,"glass"],
     ],
     pigs: [[730,478,20],[730,345,17],[850,478,18]] },
-  { birds: ["blue", "yellow", "red", "black"],
+  { name: "쌍둥이 탑", birds: ["blue", "yellow", "red", "black"],
     blocks: [
       [640,470,16,60,"glass"],[700,470,16,60,"glass"],[670,432,110,14,"wood"],
       [670,400,16,50,"wood"],[670,368,90,12,"glass"],
@@ -38,7 +38,7 @@ const LEVELS = [
       [820,386,44,44,"tnt"],[820,350,90,12,"wood"],
     ],
     pigs: [[670,478,20],[670,342,16],[820,478,21],[820,322,15]] },
-  { birds: ["yellow", "black", "blue", "red", "black"],
+  { name: "돌 요새", birds: ["yellow", "black", "blue", "red", "black"],
     blocks: [
       [600,455,18,90,"stone"],[660,455,18,90,"stone"],[630,402,110,14,"stone"],
       [630,368,50,50,"tnt"],[630,334,100,12,"wood"],
@@ -47,6 +47,31 @@ const LEVELS = [
       [900,455,18,90,"stone"],[900,402,70,14,"stone"],[900,368,44,44,"tnt"],
     ],
     pigs: [[630,476,22],[630,308,16],[790,478,19],[790,345,15],[900,476,20]] },
+  { name: "다리", birds: ["yellow", "red", "blue", "black", "red"],
+    blocks: [
+      [600,455,22,90,"stone"],[840,455,22,90,"stone"],[720,403,300,14,"wood"],
+      [660,470,16,60,"glass"],[780,470,16,60,"glass"],
+      [630,374,44,44,"tnt"],[810,374,44,44,"tnt"],[720,345,240,14,"wood"],
+    ],
+    pigs: [[700,481,19],[750,481,19],[720,380,16],[720,321,17]] },
+  { name: "피라미드", birds: ["blue", "black", "yellow", "red", "black", "blue"],
+    blocks: [
+      [610,482,70,36,"stone"],[690,482,70,36,"wood"],[770,482,70,36,"wood"],[850,482,70,36,"stone"],
+      [650,446,70,36,"glass"],[730,446,44,44,"tnt"],[810,446,70,36,"glass"],
+      [690,410,70,36,"wood"],[770,410,70,36,"wood"],
+      [730,374,70,36,"glass"],
+    ],
+    pigs: [[530,481,19],[625,412,16],[835,412,16],[730,340,16],[915,482,18]] },
+  { name: "최종 요새", birds: ["black", "yellow", "blue", "red", "black", "red"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [555,364,44,44,"tnt"],[590,360,16,52,"glass"],[590,327,90,14,"wood"],
+      [698,450,18,100,"wood"],[762,450,18,100,"wood"],[730,393,110,14,"stone"],
+      [695,364,44,44,"tnt"],[730,360,16,52,"glass"],[730,327,90,14,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [835,364,44,44,"tnt"],[870,360,16,52,"glass"],[870,327,90,14,"wood"],
+    ],
+    pigs: [[590,481,19],[730,481,19],[870,481,19],[590,303,17],[730,303,17],[870,303,17]] },
 ];
 
 let levelIdx = 0, score = 0, queue = [], blocks = [], pigs = [],
@@ -82,11 +107,11 @@ function loadLevel(idx) {
   projectiles = []; particles = []; floaters = [];
   flying = null; aiming = null; state = "aim"; settleTimer = 0;
   document.getElementById("overlay").classList.add("hidden");
-  camX = 0; banner = { text: "레벨 " + (idx + 1), life: 110 };
+  camX = 0; banner = { text: "레벨 " + (idx + 1) + (lv.name ? " · " + lv.name : ""), life: 110 };
   updateHud();
 }
 function updateHud() {
-  document.getElementById("levelLabel").textContent = levelIdx + 1;
+  document.getElementById("levelLabel").textContent = (levelIdx + 1) + " / " + LEVELS.length;
   document.getElementById("scoreLabel").textContent = score.toLocaleString();
   const icon = { red: "🔴", blue: "🔵", yellow: "🟡", black: "⚫" };
   document.getElementById("birdsLabel").textContent = queue.map(b => icon[b]).join("") || "—";
@@ -250,9 +275,7 @@ function stepFalling(obj, halfH, onLand) {
 function step() {
   for (const c of clouds) { c.x += c.v; if (c.x > W + 90) c.x = -90; }
   if (shake > 0) shake *= 0.85;
-  const focus = flying && state === "fly" ? flying.x : 480;
-  const targetCam = Math.max(0, Math.min(240, focus - 430));
-  camX += (targetCam - camX) * 0.045;
+  /* 화면 고정: 카메라가 새를 따라 좌우로 움직이지 않는다 (camX는 항상 0) */
   if (banner && --banner.life <= 0) banner = null;
 
   projectiles = projectiles.filter(p => p.rest < 70);
@@ -283,7 +306,7 @@ function win() {
   const bonus = queue.length * 10000;
   if (bonus) addScore(bonus, SLING.x + 60, SLING.y - 90);
   const stars = queue.length >= 2 ? 3 : queue.length === 1 ? 2 : 1;
-  showOverlay("🎉 레벨 클리어!", "★".repeat(stars) + "☆".repeat(3 - stars),
+  showOverlay(levelIdx === LEVELS.length - 1 ? "🏆 전체 클리어!" : "🎉 레벨 클리어!", "★".repeat(stars) + "☆".repeat(3 - stars),
     `점수 ${score.toLocaleString()}점` + (bonus ? ` (남은 새 보너스 +${bonus.toLocaleString()})` : ""));
   beep(660, 0.2); setTimeout(() => beep(880, 0.2), 160); setTimeout(() => beep(1100, 0.35), 320);
 }
@@ -404,7 +427,7 @@ function drawBlock(b) {
 }
 function draw() {
   ctx.save();
-  if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  /* 폭발 때도 화면이 흔들리지 않게 고정 */
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#7ec8e3"); sky.addColorStop(0.7, "#cdeffd"); sky.addColorStop(1, "#e8f9ff");
   ctx.fillStyle = sky; ctx.fillRect(-12, -12, W + 24, H + 24);
@@ -442,20 +465,33 @@ function draw() {
   ctx.beginPath(); ctx.moveTo(SLING.x, SLING.y + 18); ctx.lineTo(SLING.x + 17, SLING.y - 14); ctx.stroke();
 
   const current = state === "aim" ? queue[0] : null;
+  let aimEnd = null; /* 궤적 최종 목적지 (구조물 위에 그리기 위해 보관) */
   if (current) {
     const bx = aiming ? aiming.x : SLING.x, by = aiming ? aiming.y : SLING.y;
     if (aiming) {
       ctx.strokeStyle = "#4e342e"; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(SLING.x - 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(SLING.x + 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
-      /* 궤적 미리보기 */
+      /* 궤적 미리보기: 실제 발사 물리와 같은 식으로, 땅·블록·돼지에
+         처음 닿는 지점(최종 목적지)까지 끝까지 시뮬레이션한다 */
+      const r = BIRDS[current].r;
       let px = SLING.x, py = SLING.y, vx = (SLING.x - bx) * 0.16, vy = (SLING.y - by) * 0.16;
-      ctx.fillStyle = "rgba(255,255,255,.85)";
-      for (let i = 0; i < 26; i++) {
+      let endX = null, endY = null;
+      for (let i = 0; i < 400; i++) {
         vy += GRAV; px += vx; py += vy;
-        if (py > GROUND) break;
-        if (i % 2 === 0) { ctx.beginPath(); ctx.arc(px, py, 3.4, 0, Math.PI * 2); ctx.fill(); }
+        if (py + r > GROUND) { endX = px; endY = GROUND - r; break; }
+        const probe = { x: px, y: py, r };
+        if (blocks.some(b => !b.dead && circleRectHit(probe, b)) ||
+            pigs.some(p => !p.dead && Math.hypot(px - p.x, py - p.y) < r + p.r)) {
+          endX = px; endY = py; break;
+        }
+        if (i % 2 === 0) {
+          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
+        }
       }
+      if (endX !== null) aimEnd = { x: endX, y: endY, r };
     }
     drawBird(bx, by, current);
     /* 대기 중인 새들 */
@@ -471,6 +507,29 @@ function draw() {
   }
   for (const b of blocks) if (!b.dead) drawBlock(b);
   for (const p of pigs) if (!p.dead) drawPig(p);
+
+  if (aimEnd) {
+    /* 최종 목적지 표시: 주황 링 + X (구조물 위에 보이게 마지막에 그림) */
+    const { x: endX, y: endY, r } = aimEnd;
+    const pulse = 11 + Math.sin(performance.now() / 140) * 2.5;
+    if (endX >= 0 && endX <= W) {
+      ctx.strokeStyle = "#ff5722"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(endX, endY, pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(endX - 6, endY - 6); ctx.lineTo(endX + 6, endY + 6);
+      ctx.moveTo(endX + 6, endY - 6); ctx.lineTo(endX - 6, endY + 6);
+      ctx.stroke();
+    } else {
+      /* 목적지가 화면 밖이면 가장자리에 방향 화살표로 표시 */
+      const edgeX = endX > W ? W - 14 : 14, dir = endX > W ? 1 : -1;
+      ctx.fillStyle = "#ff5722";
+      ctx.beginPath();
+      ctx.moveTo(edgeX + dir * 12, GROUND - r);
+      ctx.lineTo(edgeX - dir * 8, GROUND - r - 11);
+      ctx.lineTo(edgeX - dir * 8, GROUND - r + 11);
+      ctx.closePath(); ctx.fill();
+    }
+  }
 
   for (const p of projectiles) {
     ctx.fillStyle = "rgba(255,255,255,.55)";
@@ -504,34 +563,63 @@ function draw() {
 }
 function loop() { step(); draw(); requestAnimationFrame(loop); }
 
-/* ---------- 입력 ---------- */
+/* ---------- 입력 (마우스 + 모바일 터치) ---------- */
+let aimPointerId = null;  /* 조준 중인 포인터 하나만 인정 (다른 손가락 무시) */
+let touchGrab = null;     /* 터치 상대 드래그 시작점 */
 function toGame(e) {
   const r = canvas.getBoundingClientRect();
-  const src = e.touches ? e.touches[0] : e;
-  return { x: (src.clientX - r.left) * W / r.width, y: (src.clientY - r.top) * H / r.height };
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+function clampAim(pos) {
+  const dx = pos.x - SLING.x, dy = pos.y - SLING.y;
+  const d = Math.hypot(dx, dy), max = 115;
+  const a = d > max ? { x: SLING.x + dx / d * max, y: SLING.y + dy / d * max } : { ...pos };
+  a.y = Math.min(a.y, GROUND - 16);
+  return a;
 }
 canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (aimPointerId !== null) return; /* 이미 조준 중이면 다른 손가락은 무시 */
   const pos = toGame(e);
   if (state === "fly") { useAbility(); return; }
   if (state !== "aim" || !queue.length) return;
-  if (Math.hypot(pos.x - SLING.x, pos.y - SLING.y) < 90) aiming = pos;
+  /* 터치는 손가락이 굵으니 잡을 수 있는 범위를 넓게 */
+  const grabR = e.pointerType === "touch" ? 140 : 90;
+  if (Math.hypot(pos.x - SLING.x, pos.y - SLING.y) < grabR) {
+    aimPointerId = e.pointerId;
+    touchGrab = e.pointerType === "touch" ? pos : null;
+    aiming = { x: SLING.x, y: SLING.y };
+    /* 포인터가 캔버스 밖으로 나가도 당기기와 놓기가 끊기지 않게 붙잡아 둔다 */
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+  }
 });
 canvas.addEventListener("pointermove", e => {
-  if (!aiming) return;
+  if (!aiming || e.pointerId !== aimPointerId) return;
+  e.preventDefault();
   const pos = toGame(e);
-  const dx = pos.x - SLING.x, dy = pos.y - SLING.y;
-  const d = Math.hypot(dx, dy), max = 115;
-  aiming = d > max ? { x: SLING.x + dx / d * max, y: SLING.y + dy / d * max } : pos;
-  aiming.y = Math.min(aiming.y, GROUND - 16);
+  if (touchGrab) {
+    /* 터치: 누른 지점 기준 상대 드래그. 당길수록 새가 손가락 위로 떠서
+       손가락에 가려지지 않고 궤적과 목적지 표시가 보인다 */
+    const dx = pos.x - touchGrab.x, dy = pos.y - touchGrab.y;
+    const lift = Math.min(45, Math.hypot(dx, dy) * 0.35);
+    aiming = clampAim({ x: SLING.x + dx * 1.25, y: SLING.y + dy * 1.25 - lift });
+  } else {
+    aiming = clampAim(pos);
+  }
 });
-function release() {
-  if (!aiming) return;
+function release(e) {
+  if (!aiming || (e && e.pointerId !== aimPointerId)) return;
   const dx = (SLING.x - aiming.x) * 0.16, dy = (SLING.y - aiming.y) * 0.16;
-  aiming = null;
+  aiming = null; aimPointerId = null; touchGrab = null;
+  /* 살짝만 당겼다 놓으면 발사 취소 (조준을 되돌릴 수 있다) */
   if (Math.hypot(dx, dy) > 2.2) launch(dx, dy);
 }
 canvas.addEventListener("pointerup", release);
-canvas.addEventListener("pointercancel", () => { aiming = null; });
+canvas.addEventListener("pointercancel", e => {
+  if (e.pointerId !== aimPointerId) return;
+  aiming = null; aimPointerId = null; touchGrab = null;
+});
+canvas.addEventListener("contextmenu", e => e.preventDefault()); /* 길게 눌러도 메뉴 안 뜨게 */
 
 document.getElementById("restartBtn").addEventListener("click", () => loadLevel(levelIdx));
 document.getElementById("retryBtn").addEventListener("click", () => loadLevel(levelIdx));
