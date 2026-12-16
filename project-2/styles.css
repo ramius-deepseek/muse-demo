@@ -19,3 +19,27 @@ canvas:active{cursor:grabbing}
 .row button{padding:10px 22px;font-size:16px}
 #nextBtn{background:#2e7d32;border-color:#43a047}
 footer{width:min(960px,100%);margin-top:10px;color:#a9c2e4;font-size:14px;line-height:1.7;text-align:center}
+
+/* ---------- 모바일 터치 다듬기 ---------- */
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{min-height:44px;min-width:44px;touch-action:manipulation}
+.rotateHint{display:none;color:#ffd54a;font-weight:600}
+@media (max-width:640px){
+  body{padding:8px}
+  header{margin-bottom:6px}
+  h1{font-size:20px} h1 span{font-size:13px}
+  .hud{gap:10px;font-size:14px}
+  .card{padding:20px 22px} .card h2{font-size:24px}
+  footer{font-size:12.5px;line-height:1.55;margin-top:8px}
+}
+@media (max-width:640px) and (orientation:portrait){
+  .rotateHint{display:block}
+}
+@media (orientation:landscape) and (max-height:540px){
+  body{padding:6px}
+  header{margin-bottom:4px}
+  h1{font-size:18px}
+  footer{display:none}
+  main{width:min(960px,100%,calc((100dvh - 72px)*16/9))}
+}
