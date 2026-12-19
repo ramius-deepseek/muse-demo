@@ -23,15 +23,29 @@ def build_game_html() -> str:
     """project-2 게임 파일들을 하나의 HTML 문자열로 합친다."""
     html = (GAME_DIR / "index.html").read_text(encoding="utf-8")
     css = (GAME_DIR / "styles.css").read_text(encoding="utf-8")
+    matter = (GAME_DIR / "vendor" / "matter.min.js").read_text(encoding="utf-8")
     js = (GAME_DIR / "script.js").read_text(encoding="utf-8")
     html = html.replace(
         '<link rel="stylesheet" href="styles.css">',
         f"<style>\n{css}\n</style>",
     )
     html = html.replace(
+        '<script src="vendor/matter.min.js"></script>',
+        f"<script>\n{matter}\n</script>",
+    )
+    html = html.replace(
         '<script src="script.js"></script>',
         f"<script>\n{js}\n</script>",
     )
+    # PWA 파일(manifest·아이콘)은 GitHub Pages 전용이라 Streamlit 안에서는
+    # 상대경로가 닿지 않는다. 링크를 빼서 404를 없앤다.
+    # (서비스 워커 등록은 script.js에서 실패를 무시하도록 되어 있다.)
+    for line in (
+        '<link rel="manifest" href="manifest.webmanifest">',
+        '<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">',
+        '<link rel="apple-touch-icon" href="icons/icon-192.png">',
+    ):
+        html = html.replace(line + "\n", "")
     return html
 
 
