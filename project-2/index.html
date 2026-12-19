@@ -3,22 +3,116 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>새총 대작전 — Slingshot Siege</title>
+<title>우주 탐사대 대작전 — Star Expedition</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header>
-  <h1>🐦 새총 대작전 <span>Slingshot Siege</span></h1>
+  <h1>🚀 우주 탐사대 대작전 <span>Star Expedition</span></h1>
   <div class="hud">
-    <div>레벨 <b id="levelLabel">1</b></div>
+    <div>레벨 <b id="levelLabel">1 / 10</b></div>
     <div>점수 <b id="scoreLabel">0</b></div>
-    <div>남은 새 <b id="birdsLabel"></b></div>
+    <div>최고 <b id="bestLabel">0</b></div>
+    <div>남은 장비 <b id="birdsLabel"></b></div>
+    <button id="pauseBtn" type="button" title="일시정지">⏸</button>
     <button id="restartBtn" type="button">↻ 다시</button>
     <button id="soundBtn" type="button">🔊</button>
   </div>
 </header>
 <main>
-  <canvas id="game" width="960" height="540"></canvas>
+  <canvas id="game" width="1920" height="1080"></canvas>
+
+  <!-- 메인 메뉴 -->
+  <section id="menuScreen" class="screen">
+    <div class="panel menuPanel">
+      <h2 class="gameTitle">🚀 우주 탐사대 대작전</h2>
+      <p class="gameSub">Star Expedition · 외계 기지를 무너뜨려라!</p>
+      <div class="menuStats">
+        <span id="menuStars">⭐ 0 / 30</span>
+        <span id="menuBest">🏆 최고 0점</span>
+      </div>
+      <div class="menuButtons">
+        <button id="startBtn" type="button" class="primary">▶ 게임 시작</button>
+        <button id="levelSelectBtn" type="button">🗺️ 레벨 선택</button>
+        <button id="howBtn" type="button">❓ 플레이 방법</button>
+        <button id="menuSoundBtn" type="button">🔊 소리 켜짐</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 레벨 선택 -->
+  <section id="levelScreen" class="screen hidden">
+    <div class="panel widePanel">
+      <h2>🗺️ 레벨 선택</h2>
+      <p class="panelSub" id="levelScreenStars">⭐ 0 / 30</p>
+      <div id="levelGrid"></div>
+      <button id="levelBackBtn" type="button" class="backBtn">← 메인 메뉴</button>
+    </div>
+  </section>
+
+  <!-- 플레이 방법 -->
+  <section id="howScreen" class="screen hidden">
+    <div class="panel widePanel howPanel">
+      <h2>❓ 플레이 방법</h2>
+      <div class="howBody">
+        <h3>조작법</h3>
+        <ul>
+          <li>발사 거치대의 로켓 근처를 눌러 <b>뒤로 당겨 놓으면</b> 발사됩니다. 살짝만 당겼다 놓으면 발사가 취소돼요.</li>
+          <li>당기는 동안 <b>궤적이 하얀 점</b>으로 표시되고, 마지막 점이 닿는 위치예요.</li>
+          <li>날아가는 중에 화면을 누르면 탐사 장비의 <b>특수 능력</b>이 발동합니다.</li>
+          <li>휴대폰에서는 손가락을 누른 지점 기준으로 당기면 장비가 손가락 위로 떠서 궤적이 잘 보여요. 가로 화면을 추천합니다.</li>
+          <li>⏸ 버튼이나 <b>Esc / P</b> 키로 일시정지할 수 있어요.</li>
+          <li>첫 클릭/터치 후 잔잔한 배경 음악이 흘러요. 🔊 버튼으로 효과음과 함께 켜고 끌 수 있어요.</li>
+        </ul>
+        <h3>탐사 장비와 능력</h3>
+        <ul>
+          <li>🚀 <b>탐사 로켓</b>: 기본형 만능 장비. 상성은 없지만 어떤 재질에도 무난해요.</li>
+          <li>🛸 <b>삼중 탐사선</b>: 비행 중 누르면 작은 탐사선 3개로 분리.</li>
+          <li>⚡ <b>부스터 로켓</b>: 비행 중 누르면 급가속.</li>
+          <li>🛰️ <b>반물질 위성</b>: 비행 중 누르거나 부딪히면 대폭발.</li>
+        </ul>
+        <h3>재질 3단계와 상성</h3>
+        <table class="tierTable">
+          <thead><tr><th>단계</th><th>재질</th><th>내구도</th><th>상성 장비 (피해 1.5배)</th></tr></thead>
+          <tbody>
+            <tr><td>1단계 · 약함</td><td>🧊 얼음 결정</td><td>25</td><td>🛸 삼중 탐사선</td></tr>
+            <tr><td>2단계 · 중간</td><td>🔩 우주 합금</td><td>60</td><td>⚡ 부스터 로켓</td></tr>
+            <tr><td>3단계 · 강함</td><td>🪨 암석</td><td>140</td><td>🛰️ 반물질 위성</td></tr>
+            <tr><td>특수</td><td>💥 반물질 폭탄</td><td>10</td><td>맞히면 연쇄 대폭발</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>상성 재질을 맞히면 <b>피해 1.5배</b>예요. 상성이 아니어도 피해가 줄지는 않아요.</li>
+          <li>블록 테두리가 얇고 밝으면 약한 재질, 두껍고 어두우면 강한 재질이에요.</li>
+          <li>받침이 사라진 구조물은 무너지고, 떨어질 때의 충격으로도 피해가 들어갑니다.</li>
+          <li>레벨마다 행성이 바뀌어요. 외계인은 장비를 눈으로 따라보며, 빗나가면 비웃기도 해요!</li>
+        </ul>
+        <h3>점수와 별</h3>
+        <ul>
+          <li>외계인 1,000점 · 얼음 결정 100점 · 우주 합금 150점 · 암석 250점 · 반물질 폭탄 500점</li>
+          <li>레벨 클리어 시 남은 장비 1개당 보너스 2,000점</li>
+          <li>레벨 점수에 따라 별 1~3개를 받고, 레벨별 최고 점수와 별이 저장됩니다.</li>
+          <li>이전 레벨을 클리어하면 다음 레벨이 열립니다.</li>
+        </ul>
+      </div>
+      <button id="howBackBtn" type="button" class="backBtn">← 메인 메뉴</button>
+    </div>
+  </section>
+
+  <!-- 일시정지 -->
+  <section id="pauseScreen" class="screen hidden">
+    <div class="panel">
+      <h2>⏸ 일시정지</h2>
+      <div class="menuButtons">
+        <button id="resumeBtn" type="button" class="primary">▶ 계속하기</button>
+        <button id="pauseRetryBtn" type="button">↻ 다시 시작</button>
+        <button id="pauseLevelBtn" type="button">🗺️ 레벨 선택</button>
+        <button id="pauseMenuBtn" type="button">🏠 메인 메뉴</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 레벨 결과 -->
   <div id="overlay" class="hidden">
     <div class="card">
       <h2 id="overlayTitle"></h2>
@@ -26,15 +120,15 @@
       <p id="overlayText"></p>
       <div class="row">
         <button id="retryBtn" type="button">다시 하기</button>
+        <button id="resultLevelBtn" type="button">레벨 선택</button>
+        <button id="resultMenuBtn" type="button">메인 메뉴</button>
         <button id="nextBtn" type="button">다음 레벨 →</button>
       </div>
     </div>
   </div>
 </main>
 <footer>
-  <p><b>조작:</b> 새 근처를 눌러 뒤로 당겨 놓으면 발사 (살짝만 당겼다 놓으면 취소) · 날아가는 중에 화면을 누르면 특수 능력 발동</p>
-  <p class="rotateHint">📱 가로 화면으로 돌리면 더 크게 플레이할 수 있어요</p>
-  <p>🔴 빨강: 기본 &nbsp; 🔵 파랑: 3갈래로 분리 &nbsp; 🟡 노랑: 급가속 &nbsp; ⚫ 검정: 폭발 &nbsp; 🧨 TNT 상자를 맞히면 대폭발!</p>
+  <p><b>조작:</b> 로켓 근처를 눌러 뒤로 당겨 놓으면 발사 (살짝만 당겼다 놓으면 취소) · 날아가는 중에 화면을 누르면 특수 능력 발동<span class="rotateHint"> · 📱 가로 화면으로 돌리면 더 크게 플레이할 수 있어요</span></p>
 </footer>
 <script src="script.js"></script>
 </body>
