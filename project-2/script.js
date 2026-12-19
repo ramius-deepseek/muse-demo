@@ -1,5 +1,5 @@
 "use strict";
-/* 우주 탐사대 대작전 (Star Expedition) — 1단계: 게임 형태 갖추기
+/* 우주 탐사대 대작전 (Star Expedition) — 2단계: Matter.js 물리 엔진 + 난이도 상향
    메인 메뉴·레벨 선택·플레이 방법·일시정지, 레벨별 별점/최고 점수 저장(localStorage),
    10개 레벨, 탐사 장비 4종 특수 능력, 파괴 가능한 외계 기지, 반물질 폭발, 파티클, 효과음(WebAudio) */
 const canvas = document.getElementById("game");
@@ -25,9 +25,13 @@ const W = 960, H = 540, GROUND = 500;
    궤적 모양과 착지 위치(사거리)는 그대로인 채 비행 시간만 1/TIME_SCALE배로 길어진다.
    0.88이면 속도는 12% 느려지고 비행 시간은 약 14% 길어진다.
    속도 기반 충돌 피해는 1/TIME_SCALE배로 보정해 파괴력이 약해지지 않게 한다. */
-const TIME_SCALE = 0.88;
-const GRAV = 0.45 * TIME_SCALE * TIME_SCALE; /* 0.45 -> 약 0.348 */
-const LAUNCH = 0.19 * TIME_SCALE; /* 당김 거리→발사 속도 배율. 0.19 -> 약 0.167 (사거리는 동일) */
+const TIME_SCALE = 0.80;
+const GRAV = 0.45 * TIME_SCALE * TIME_SCALE; /* 0.45 -> 0.288 */
+const LAUNCH = 0.19 * TIME_SCALE; /* 당김 거리→발사 속도 배율. 0.19 -> 0.152 (사거리는 동일) */
+/* 충돌 피해·임계값은 TIME_SCALE 0.88 기준으로 튜닝됐으므로, 상대 속도를
+   0.88/TIME_SCALE배로 환산해 파괴력과 난이도를 그대로 유지한다. */
+const IMPACT_SCALE = 0.88 / TIME_SCALE;
+const VEL_SCALE = TIME_SCALE / 0.88; /* 속도 임계값·충격 속도 환산용 */
 const SLING = { x: 190, y: 430 }; /* 최대한 당겨도 화면 왼쪽 밖으로 나가지 않게 앞쪽에 배치 */
 
 /* 탐사 장비 4종 (내부 키는 기존 저장·레벨 데이터 호환을 위해 유지)
@@ -44,9 +48,9 @@ const BIRDS = {
    점수: 외계인 1,000 / 얼음 결정 100 / 우주 합금 150 / 암석 250 / 반물질 폭탄 500 / 남은 장비 보너스 2,000
    (재료 내부 키는 기존 레벨 데이터 호환을 위해 유지) */
 const MATERIALS = {
-  glass: { hp: 25,  tier: 1, tierName: "약함", color: "#b8ecff", edge: "#62b6d6", score: 100, name: "얼음 결정" },
-  wood:  { hp: 60,  tier: 2, tierName: "중간", color: "#5b7fa6", edge: "#2f4356", score: 150, name: "우주 합금" },
-  stone: { hp: 140, tier: 3, tierName: "강함", color: "#77675c", edge: "#33291f", score: 250, name: "암석" },
+  glass: { hp: 30,  tier: 1, tierName: "약함", color: "#b8ecff", edge: "#62b6d6", score: 100, name: "얼음 결정" },
+  wood:  { hp: 80,  tier: 2, tierName: "중간", color: "#5b7fa6", edge: "#2f4356", score: 150, name: "우주 합금" },
+  stone: { hp: 180, tier: 3, tierName: "강함", color: "#77675c", edge: "#33291f", score: 250, name: "암석" },
   tnt:   { hp: 10,  tier: 0, tierName: "특수", color: "#6a1b9a", edge: "#e040fb", score: 500, name: "반물질 폭탄" },
 };
 /* 상성 피해 배율: 상성 재질이면 1.5배, 아니면 1배(패널티 없음 → 기존 밸런스 유지) */
@@ -55,93 +59,99 @@ function damageMultiplier(craftType, materialKey) {
   const spec = BIRDS[craftType];
   return spec && spec.strongVs === materialKey ? AFFINITY_BONUS : 1;
 }
-const PIG_SCORE = 1000, BIRD_BONUS = 2000;
+const PIG_SCORE = 1000, BIRD_BONUS = 1500; /* 남은 장비 보너스 축소: 별 3개는 숙련자용 */
 
-/* 블록: [x, y, w, h, 재질]  (x,y = 중심) / 외계인: [x, y, 반지름] */
+/* 2단계 난이도 재설계: 장비 수를 줄이고(레벨 후반은 외계인보다 장비가 적어
+   한 발로 여러 마리를 처리해야 함), 외계인은 구조물 안쪽·아래쪽에 보호 배치,
+   강한 재질 비중과 받침 안정성을 높였다. 약한 받침·반물질 폭탄을 노려야 무너진다.
+   alienHp: 레벨이 오를수록 외계인 체력도 오른다. 모든 레벨은 자동 솔버로
+   클리어 가능함을 검증했다(README 참고). */
 const LEVELS = [
-  { name: "착륙 지점", birds: ["red", "red", "blue"],
+  { name: "착륙 지점", alienHp: 55, birds: ["red", "red", "blue"],
     blocks: [
-      [700,470,16,60,"wood"],[760,470,16,60,"wood"],[730,432,110,14,"wood"],
-      [730,402,16,46,"glass"],[730,372,80,12,"wood"],
-      [850,470,16,60,"wood"],[850,432,70,14,"glass"],
+      [700,470,16,60,"wood"],[760,470,16,60,"wood"],[730,433,110,14,"wood"],
+      [705,403,16,46,"glass"],[755,403,16,46,"glass"],[730,374,95,12,"wood"],
+      [822,470,16,60,"stone"],[888,470,16,60,"stone"],[855,433,95,14,"glass"],
     ],
-    pigs: [[730,478,20],[730,345,17],[850,478,18]] },
-  { name: "쌍둥이 안테나 탑", birds: ["blue", "yellow", "red", "black"],
+    pigs: [[730,481,19],[730,352,16],[855,482,18]] },
+  { name: "쌍둥이 안테나 탑", alienHp: 70, birds: ["blue", "yellow", "black"],
     blocks: [
-      [640,470,16,60,"glass"],[700,470,16,60,"glass"],[670,432,110,14,"wood"],
-      [670,400,16,50,"wood"],[670,368,90,12,"glass"],
-      [790,462,18,76,"wood"],[850,462,18,76,"wood"],[820,416,110,14,"stone"],
-      [820,386,44,44,"tnt"],[820,350,90,12,"wood"],
+      [640,470,16,60,"glass"],[700,470,16,60,"glass"],[670,433,110,14,"wood"],
+      [645,403,16,46,"wood"],[695,403,16,46,"wood"],[670,374,95,12,"glass"],
+      [790,462,18,76,"stone"],[850,462,18,76,"stone"],[820,417,110,14,"stone"],
+      [820,388,44,44,"tnt"],[820,360,90,12,"wood"],
     ],
-    pigs: [[670,478,20],[670,342,16],[820,478,21],[820,322,15]] },
-  { name: "암석 기지", birds: ["yellow", "black", "blue", "red", "black"],
+    pigs: [[670,481,19],[670,353,15],[820,480,20],[820,339,15]] },
+  { name: "암석 기지", alienHp: 75, birds: ["yellow", "blue", "red", "black"],
     blocks: [
-      [600,455,18,90,"stone"],[660,455,18,90,"stone"],[630,402,110,14,"stone"],
-      [630,368,50,50,"tnt"],[630,334,100,12,"wood"],
-      [760,470,16,60,"wood"],[820,470,16,60,"wood"],[790,432,110,14,"glass"],
-      [790,402,16,46,"glass"],[790,372,80,12,"wood"],
-      [900,455,18,90,"stone"],[900,402,70,14,"stone"],[900,368,44,44,"tnt"],
+      [600,455,18,90,"stone"],[660,455,18,90,"stone"],[630,403,110,14,"stone"],
+      [630,374,44,44,"tnt"],[630,346,100,12,"wood"],
+      [750,462,18,76,"stone"],[810,462,18,76,"wood"],[780,417,110,14,"stone"],
+      [755,387,16,46,"glass"],[805,387,16,46,"glass"],[780,358,95,12,"wood"],
+      [868,455,18,90,"stone"],[930,455,18,90,"stone"],[899,403,95,14,"stone"],[899,374,44,44,"tnt"],
     ],
-    pigs: [[630,476,22],[630,308,16],[790,478,19],[790,345,15],[900,476,20]] },
-  { name: "궤도 다리", birds: ["yellow", "red", "blue", "black", "red"],
+    pigs: [[630,479,21],[630,325,15],[780,481,19],[780,337,15],[899,481,19]] },
+  { name: "궤도 다리", alienHp: 75, birds: ["yellow", "black", "blue"],
     blocks: [
-      [600,455,22,90,"stone"],[840,455,22,90,"stone"],[720,403,300,14,"wood"],
-      [660,470,16,60,"glass"],[780,470,16,60,"glass"],
-      [630,374,44,44,"tnt"],[810,374,44,44,"tnt"],[720,345,240,14,"wood"],
+      [600,455,22,90,"stone"],[845,455,22,90,"stone"],[722,403,300,14,"stone"],
+      [665,470,16,60,"glass"],[785,470,16,60,"glass"],
+      [640,374,44,44,"tnt"],[810,374,44,44,"stone"],[722,346,240,12,"wood"],
+      [695,317,16,46,"stone"],[750,317,16,46,"stone"],[722,288,100,12,"stone"],
     ],
-    pigs: [[700,481,19],[750,481,19],[720,380,16],[720,321,17]] },
-  { name: "피라미드 기지", birds: ["blue", "black", "yellow", "red", "black", "blue"],
+    pigs: [[705,482,18],[752,482,18],[722,381,15],[722,267,15],[925,482,18]] },
+  { name: "피라미드 기지", alienHp: 82, birds: ["blue", "yellow", "black"],
     blocks: [
-      [610,482,70,36,"stone"],[690,482,70,36,"wood"],[770,482,70,36,"wood"],[850,482,70,36,"stone"],
-      [650,446,70,36,"glass"],[730,446,44,44,"tnt"],[810,446,70,36,"glass"],
-      [690,410,70,36,"wood"],[770,410,70,36,"wood"],
-      [730,374,70,36,"glass"],
+      [610,482,70,36,"stone"],[690,482,70,36,"stone"],[770,482,70,36,"stone"],[850,482,70,36,"stone"],
+      [650,446,70,36,"wood"],[730,446,36,36,"tnt"],[810,446,70,36,"wood"],
+      [690,410,70,36,"stone"],[770,410,70,36,"stone"],
+      [730,374,70,36,"wood"],
     ],
-    pigs: [[530,481,19],[625,412,16],[835,412,16],[730,340,16],[915,482,18]] },
-  { name: "삼중 관측탑", birds: ["black", "yellow", "blue", "red", "black", "red"],
+    pigs: [[540,482,18],[620,413,15],[840,413,15],[730,341,15],[920,482,18]] },
+  { name: "삼중 관측탑", alienHp: 72, birds: ["blue", "yellow", "black"],
     blocks: [
-      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
-      [555,364,44,44,"tnt"],[590,360,16,52,"glass"],[590,327,90,14,"wood"],
-      [698,450,18,100,"wood"],[762,450,18,100,"wood"],[730,393,110,14,"stone"],
-      [695,364,44,44,"tnt"],[730,360,16,52,"glass"],[730,327,90,14,"stone"],
-      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
-      [835,364,44,44,"tnt"],[870,360,16,52,"glass"],[870,327,90,14,"wood"],
-    ],
-    pigs: [[590,481,19],[730,481,19],[870,481,19],[590,303,17],[730,303,17],[870,303,17]] },
-  { name: "계단 기지", birds: ["yellow", "blue", "red", "black", "red", "yellow"],
-    blocks: [
-      [600,482,70,36,"stone"],[680,482,70,36,"wood"],[760,482,70,36,"wood"],[840,482,70,36,"stone"],
-      [680,446,70,36,"glass"],[760,446,44,44,"tnt"],[840,446,70,36,"glass"],
-      [760,410,70,36,"wood"],[840,410,70,36,"wood"],
-      [840,374,70,36,"glass"],
-    ],
-    pigs: [[530,481,19],[600,448,16],[700,412,16],[840,340,16],[915,482,18]] },
-  { name: "얼음 결정 돔", birds: ["blue", "blue", "yellow", "red", "black"],
-    blocks: [
-      [610,470,16,60,"glass"],[670,470,16,60,"glass"],[640,432,110,14,"wood"],
-      [640,402,16,46,"glass"],[640,372,80,12,"glass"],
-      [770,462,18,76,"glass"],[850,462,18,76,"glass"],[810,416,110,14,"wood"],
-      [810,386,44,44,"tnt"],[810,358,90,12,"glass"],
-    ],
-    pigs: [[640,478,20],[640,351,15],[725,482,18],[810,478,21],[810,337,15]] },
-  { name: "사령관의 다리", birds: ["yellow", "black", "blue", "red", "black", "red"],
-    blocks: [
-      [580,455,22,90,"stone"],[880,455,22,90,"stone"],[730,403,340,14,"wood"],
-      [660,470,16,60,"glass"],[800,470,16,60,"glass"],
-      [640,374,44,44,"tnt"],[820,374,44,44,"tnt"],[730,345,260,14,"wood"],
-    ],
-    pigs: [[700,481,19],[760,481,19],[730,380,16],[730,321,17],[925,482,18]] },
-  { name: "외계 사령부", birds: ["black", "yellow", "blue", "red", "black", "yellow", "black"],
-    blocks: [
-      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
-      [555,364,44,44,"tnt"],[590,360,16,52,"glass"],[590,327,90,14,"wood"],
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"stone"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"wood"],
       [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
-      [695,364,44,44,"tnt"],[730,360,16,52,"glass"],[730,327,90,14,"stone"],
-      [730,294,16,52,"stone"],[730,261,90,14,"stone"],
-      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
-      [835,364,44,44,"tnt"],[870,360,16,52,"glass"],[870,327,90,14,"wood"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"stone"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
     ],
-    pigs: [[590,481,19],[660,482,18],[730,481,19],[870,481,19],[590,303,17],[870,303,17],[730,238,16]] },
+    pigs: [[590,482,18],[730,482,18],[870,482,18],[575,307,15],[715,307,15],[855,307,15]] },
+  { name: "계단 기지", alienHp: 88, birds: ["yellow", "red", "black"],
+    blocks: [
+      [600,482,70,36,"stone"],[680,482,70,36,"stone"],[760,482,70,36,"stone"],[840,482,70,36,"stone"],
+      [680,446,70,36,"wood"],[760,446,36,36,"tnt"],[840,446,70,36,"stone"],
+      [760,410,70,36,"stone"],[840,410,70,36,"stone"],
+      [840,374,70,36,"wood"],
+    ],
+    pigs: [[540,482,18],[600,449,15],[690,413,15],[840,341,15],[920,482,18]] },
+  { name: "얼음 결정 돔", alienHp: 88, birds: ["blue", "yellow", "black"],
+    blocks: [
+      [610,462,18,76,"glass"],[675,462,18,76,"glass"],[642,417,115,14,"stone"],
+      [618,387,16,46,"glass"],[666,387,16,46,"glass"],[642,358,95,12,"glass"],
+      [765,455,20,90,"glass"],[855,455,20,90,"glass"],[810,403,125,14,"stone"],
+      [810,374,44,44,"tnt"],[810,346,95,12,"glass"],
+    ],
+    pigs: [[642,481,19],[642,337,15],[720,482,18],[810,480,20],[810,325,15]] },
+  { name: "사령관의 다리", alienHp: 95, birds: ["yellow", "black", "blue"],
+    blocks: [
+      [580,455,22,90,"stone"],[880,455,22,90,"stone"],[730,403,340,14,"stone"],
+      [660,470,16,60,"glass"],[800,470,16,60,"glass"],
+      [640,374,44,44,"tnt"],[820,374,44,44,"stone"],[730,346,260,12,"stone"],
+      [702,317,16,46,"stone"],[758,317,16,46,"stone"],[730,288,100,12,"stone"],
+    ],
+    pigs: [[705,482,18],[760,482,18],[730,381,15],[730,267,15],[622,482,17],[925,482,18]] },
+  { name: "외계 사령부", alienHp: 85, birds: ["yellow", "blue", "yellow", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"stone"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [730,296,16,52,"stone"],[730,264,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"stone"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15],[855,306,15],[730,243,15]] },
 ];
 
 /* 레벨마다 다른 행성 배경 테마 (레벨 순서와 1:1 대응).
@@ -208,13 +218,15 @@ const TAUNT_PHRASES = ["히히!", "빗나갔다!", "그걸로 되겠어?", "아�
 const PROGRESS_KEY = "slingshot-siege-progress-v1";
 const LEGACY_BEST_KEY = "slingshot-siege-best";
 function loadProgress() {
-  const empty = { levels: {}, bestTotal: 0, soundOn: true };
+  const empty = { levels: {}, bestTotal: 0, soundOn: true, volume: 1 };
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (raw) {
       const data = JSON.parse(raw);
+      const vol = Number(data.volume);
       return { levels: data.levels || {}, bestTotal: Number(data.bestTotal) || 0,
-               soundOn: data.soundOn !== false };
+               soundOn: data.soundOn !== false,
+               volume: Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 1 };
     }
     const legacy = Number(localStorage.getItem(LEGACY_BEST_KEY)) || 0;
     if (legacy) empty.bestTotal = legacy;
@@ -224,9 +236,12 @@ function loadProgress() {
 let progress = loadProgress();
 let bestScore = progress.bestTotal;
 let soundOn = progress.soundOn;
+let volume = progress.volume; /* 0~1, 기본 1 = 마스터 게인 2.6 (현재 크기) */
+let lastAudibleVolume = volume > 0 ? volume : 1;
 function saveProgress() {
   progress.bestTotal = Math.max(progress.bestTotal, bestScore);
   progress.soundOn = soundOn;
+  progress.volume = volume;
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
     localStorage.setItem(LEGACY_BEST_KEY, String(progress.bestTotal));
@@ -252,12 +267,12 @@ function scoreBeforeLevel(idx) {
   for (let i = 0; i < idx; i++) sum += levelRecord(i).best || 0;
   return sum;
 }
-/* 별 기준: 클리어=1개, 외계인 점수+1,500=2개, 외계인 점수+3,500=3개.
-   예) 레벨 1(외계인 3명): 4,500점 2개, 6,500점 3개.
+/* 별 기준(2단계 상향): 클리어=1개, 외계인 점수+2,500=2개, 외계인 점수+5,000=3개.
+   예) 레벨 1(외계인 3명): 5,500점 2개, 8,000점 3개.
    장비를 아낄수록 보너스(개당 2,000)가 커서 별이 오른다. */
 function starThresholds(idx) {
   const pigScore = LEVELS[idx].pigs.length * PIG_SCORE;
-  return { two: pigScore + 1500, three: pigScore + 3500 };
+  return { two: pigScore + 2500, three: pigScore + 5000 };
 }
 function starsForScore(idx, levelScore) {
   const t = starThresholds(idx);
@@ -270,17 +285,27 @@ for (let i = 0; i < 160; i++)
   starField.push({ x: Math.random() * W, y: Math.random() * (GROUND - 60),
                    r: 0.6 + Math.random() * 1.7, phase: Math.random() * Math.PI * 2 });
 
-/* ---------- 효과음 ---------- */
-let audioCtx = null;
+/* ---------- 효과음 (2단계: 휴대폰 스피커에서도 확실히 들리게 대폭 증폭) ----------
+   마스터 게인(2.6배) + 컴프레서로 전체를 키우되 찢어지지 않게 눌러 준다.
+   1단계에서는 배경음악 패드 0.011, 효과음 0.06~0.25 수준이라 휴대폰에서 거의 안 들렸다. */
+let audioCtx = null, masterGain = null;
 function ensureAudio() {
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 8;
+      comp.attack.value = 0.003; comp.release.value = 0.24;
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 2.6 * volume; /* 마스터 증폭 x 사용자 볼륨 */
+      masterGain.connect(comp); comp.connect(audioCtx.destination);
+    }
     if (audioCtx.state === "suspended") audioCtx.resume();
     return audioCtx;
   } catch (e) { return null; }
 }
 function beep(freq, dur, type = "sine", vol = 0.15, slide = 0) {
-  if (!soundOn) return;
+  if (!soundOn || volume <= 0) return;
   try {
     if (!ensureAudio()) return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -288,10 +313,44 @@ function beep(freq, dur, type = "sine", vol = 0.15, slide = 0) {
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), audioCtx.currentTime + dur);
     g.gain.setValueAtTime(vol, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g).connect(audioCtx.destination);
+    o.connect(g).connect(masterGain);
     o.start(); o.stop(audioCtx.currentTime + dur);
   } catch (e) { /* 소리 없이 진행 */ }
 }
+/* 노이즈 기반 효과음: 로켓 발사 whoosh, 폭발 boom, 충돌 thud */
+let noiseBuffer = null;
+function noiseBurst(dur, vol, filterFreq, type = "lowpass", slideTo = 0) {
+  if (!soundOn || volume <= 0) return;
+  try {
+    if (!ensureAudio()) return;
+    if (!noiseBuffer) {
+      noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    const src = audioCtx.createBufferSource(); src.buffer = noiseBuffer; src.loop = true;
+    const f = audioCtx.createBiquadFilter(); f.type = type; f.frequency.value = filterFreq;
+    if (slideTo) f.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    src.connect(f).connect(g).connect(masterGain);
+    src.start(); src.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* 소리 없이 진행 */ }
+}
+function sfxLaunch() { /* 로켓 발사: whoosh + 상승음 */
+  noiseBurst(0.55, 0.5, 500, "bandpass", 2400);
+  beep(420, 0.45, "sine", 0.32, 700);
+}
+function sfxExplosion() { /* 폭발: 낮은 boom + 노이즈 */
+  noiseBurst(0.8, 0.9, 900, "lowpass", 90);
+  beep(75, 0.7, "sawtooth", 0.55, -45);
+  beep(48, 0.9, "sine", 0.6, -20);
+}
+function sfxImpact(strength = 1) { /* 충돌·파괴 thud */
+  noiseBurst(0.16, Math.min(0.55, 0.22 * strength), 700, "lowpass", 160);
+}
+function sfxAbility() { beep(880, 0.22, "sine", 0.3, 500); noiseBurst(0.25, 0.25, 1200, "bandpass", 2600); }
 
 /* ---------- 배경 음악: 잔잔한 외계 행성 앰비언트 (WebAudio 생성, 외부 음원 없음) ----------
    느리게 겹치는 패드 코드(Am9-Fmaj7-Cmaj7-Gadd9) 위에 맑은 벨 아르페지오가
@@ -312,9 +371,9 @@ function buildMusicNodes() {
   if (musicMaster) return;
   musicMaster = audioCtx.createGain();
   musicMaster.gain.value = 0;
-  musicMaster.connect(audioCtx.destination);
+  musicMaster.connect(masterGain);
   musicFilter = audioCtx.createBiquadFilter(); /* 패드를 부드럽게 */
-  musicFilter.type = "lowpass"; musicFilter.frequency.value = 850; musicFilter.Q.value = 0.4;
+  musicFilter.type = "lowpass"; musicFilter.frequency.value = 1100; musicFilter.Q.value = 0.4;
   musicFilter.connect(musicMaster);
   const delay = audioCtx.createDelay(1.5); /* 우주 공간감 에코 */
   delay.delayTime.value = 0.42;
@@ -333,8 +392,8 @@ function schedulePad() {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = "triangle"; o.frequency.value = freq; o.detune.value = detune;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.011, t + 3.2);
-      g.gain.setValueAtTime(0.011, t + dur - 1.2);
+      g.gain.linearRampToValueAtTime(0.05, t + 3.2);
+      g.gain.setValueAtTime(0.05, t + dur - 1.2);
       g.gain.linearRampToValueAtTime(0, t + dur + 1.6);
       o.connect(g).connect(musicFilter);
       o.start(t); o.stop(t + dur + 1.8);
@@ -358,14 +417,14 @@ function scheduleBell() {
   if (!musicPlaying) return;
   if (Math.random() < 0.88) {
     const idx = Math.floor(Math.pow(Math.random(), 1.4) * MUSIC_NOTES.length);
-    playBell(MUSIC_NOTES[idx], 0.034);
+    playBell(MUSIC_NOTES[idx], 0.13);
     if (Math.random() < 0.22) /* 가끔 화음으로 한 음 더 */
-      setTimeout(() => { if (musicPlaying) playBell(MUSIC_NOTES[Math.min(idx + 2, MUSIC_NOTES.length - 1)], 0.02); }, 340);
+      setTimeout(() => { if (musicPlaying) playBell(MUSIC_NOTES[Math.min(idx + 2, MUSIC_NOTES.length - 1)], 0.08); }, 340);
   }
   bellTimer = setTimeout(scheduleBell, 1500 + Math.random() * 2300);
 }
 function startMusic() {
-  if (!soundOn) return; /* 저장된 소리 설정 존중 */
+  if (!soundOn || volume <= 0) return; /* 저장된 소리 설정·볼륨 존중 */
   musicWanted = true;
   if (musicPlaying) return;
   if (!ensureAudio()) return;
@@ -389,21 +448,90 @@ function stopMusic() {
     musicMaster.gain.linearRampToValueAtTime(0, t + 0.6); /* 부드럽게 페이드 아웃 */
   }
 }
+/* 볼륨 슬라이더: 배경음악+효과음 전체(마스터 게인)를 조절한다.
+   0이면 음소거와 같은 효과이고, 값은 진행 저장에 남아 다음에 열어도 유지된다. */
+function applyVolume() {
+  if (masterGain && audioCtx)
+    masterGain.gain.setTargetAtTime(2.6 * volume, audioCtx.currentTime, 0.03);
+}
+function setVolume(v) {
+  volume = Math.min(1, Math.max(0, Number(v) || 0));
+  if (volume > 0) {
+    lastAudibleVolume = volume;
+    if (!soundOn) soundOn = true; /* 슬라이더를 올리면 소리 켜짐으로 연동 */
+  }
+  saveProgress();
+  applyVolume();
+  refreshSoundButtons();
+  if (volume <= 0) { musicWanted = false; stopMusic(); }
+  else if (soundOn) startMusic();
+}
 /* 첫 사용자 입력 후 음악 시작 (브라우저 자동재생 정책) */
 document.addEventListener("pointerdown", startMusic);
+document.addEventListener("touchend", startMusic, { passive: true });
+document.addEventListener("click", startMusic);
 document.addEventListener("keydown", startMusic);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopMusic();
   else if (musicWanted) startMusic();
 });
 
-/* ---------- 레벨 ---------- */
+/* ---------- 레벨 + Matter.js 물리 세계 ---------- */
+let engine = null, world = null;
+let pendingExplosions = []; /* {x,y,radius,dmg,delay} 스텝 단위 지연(솔버 검증 가능하게 setTimeout 대신) */
+let pendingAbility = null;  /* {delay} 자동 능력 발동 예약(솔버/테스트용) */
+let flySteps = 0, settleCount = 0;
+const DENSITY = { glass: 0.0011, wood: 0.0018, stone: 0.003, tnt: 0.0015 };
+const FRICTION = { glass: 0.35, wood: 0.75, stone: 0.9, tnt: 0.6 };
+function syncEntity(e) {
+  if (!e.body) return;
+  e.x = e.body.position.x; e.y = e.body.position.y; e.angle = e.body.angle;
+  e.vx = e.body.velocity.x; e.vy = e.body.velocity.y; e.av = e.body.angularVelocity;
+}
+function syncAll() {
+  for (const b of blocks) syncEntity(b);
+  for (const pig of pigs) syncEntity(pig);
+  for (const pr of projectiles) syncEntity(pr);
+}
 function loadLevel(idx) {
   const lv = LEVELS[idx];
   queue = [...lv.birds];
-  blocks = lv.blocks.map(([x, y, w, h, m]) => ({ x, y, w, h, m, hp: MATERIALS[m].hp, vy: 0, vx: 0, angle: 0, av: 0, dead: false }));
-  pigs = lv.pigs.map(([x, y, r]) => ({ x, y, r, hp: 40, vy: 0, vx: 0, angle: 0, av: 0, dead: false, blink: Math.random() * 200, hop: 0 }));
-  projectiles = []; particles = []; floaters = []; taunt = null;
+  /* Matter 엔진 중력: TIME_SCALE 0.88일 때 1.25(=가속도 약 0.347px/step², 당시 GRAV와 동일).
+     TIME_SCALE을 낮추면 중력도 그 제곱 비율로 낮춰 궤적·사거리를 유지하고 비행만 느려진다. */
+  engine = Matter.Engine.create({ enableSleeping: false });
+  engine.gravity.y = 1.25 * (TIME_SCALE / 0.88) * (TIME_SCALE / 0.88);
+  engine.positionIterations = 10;
+  engine.velocityIterations = 8;
+  world = engine.world;
+  const ground = Matter.Bodies.rectangle(W / 2, GROUND + 40, W + 900, 80,
+    { isStatic: true, friction: 0.95, restitution: 0, label: "ground" });
+  Matter.Composite.add(world, ground);
+  blocks = lv.blocks.map(([x, y, w, h, m]) => {
+    const body = Matter.Bodies.rectangle(x, y, w, h, {
+      density: DENSITY[m], friction: FRICTION[m], frictionStatic: 1.4, frictionAir: 0.012,
+      restitution: 0.04, chamfer: { radius: Math.min(2.5, w / 5, h / 5) }, label: "block",
+    });
+    const ent = { x, y, w, h, m, hp: MATERIALS[m].hp, maxHp: MATERIALS[m].hp,
+                  vx: 0, vy: 0, angle: 0, av: 0, dead: false, body, lastDmgStep: -99 };
+    body.plugin.ent = ent; body.plugin.kind = "block";
+    Matter.Composite.add(world, body);
+    return ent;
+  });
+  pigs = lv.pigs.map(([x, y, r]) => {
+    const body = Matter.Bodies.circle(x, y, r, {
+      density: 0.0013, friction: 0.85, frictionStatic: 1.2, frictionAir: 0.03, restitution: 0.18, label: "alien",
+    });
+    Matter.Body.setInertia(body, Infinity); /* 굴러가지 않게: 항상 똑바로 서 있는 외계인 */
+    const ent = { x, y, r, hp: lv.alienHp || 40, maxHp: lv.alienHp || 40,
+                  vx: 0, vy: 0, angle: 0, av: 0, dead: false, body,
+                  blink: Math.random() * 200, hop: 0, lastDmgStep: -99 };
+    body.plugin.ent = ent; body.plugin.kind = "alien";
+    Matter.Composite.add(world, body);
+    return ent;
+  });
+  Matter.Events.on(engine, "collisionStart", onCollisions);
+  projectiles = []; particles = []; floaters = []; rings = []; taunt = null;
+  pendingExplosions = []; pendingAbility = null; flySteps = 0; settleCount = 0;
   flying = null; aiming = null; state = "aim"; settleTimer = 0;
   document.getElementById("overlay").classList.add("hidden");
   camX = 0;
@@ -451,27 +579,49 @@ let rings = []; /* 폭발 충격파 링 */
 function shockRing(x, y, maxR, color = "rgba(255,180,90,.8)") {
   rings.push({ x, y, r: 8, maxR, life: 22, color });
 }
+function removeBody(ent) {
+  if (ent.body && world) Matter.Composite.remove(world, ent.body);
+}
 function explode(x, y, radius, dmg) {
   shake = Math.max(shake, 10);
   shockRing(x, y, radius);
   burst(x, y, "#ff9800", 42, 7); burst(x, y, "#f44336", 26, 5); burst(x, y, "#9e9e9e", 20, 3);
   dustBurst(x, Math.min(y + 30, GROUND - 4), 14);
-  beep(90, 0.5, "sawtooth", 0.25, -60);
+  sfxExplosion();
+  syncAll();
   for (const b of blocks) {
     if (b.dead) continue;
     const d = Math.hypot(b.x - x, b.y - y);
-    if (d < radius) { damageBlock(b, dmg * (1 - d / radius) + 20);
-      b.vx += (b.x - x) / (d + 20) * 7 * TIME_SCALE; b.vy -= 3.5 * TIME_SCALE; b.av += (Math.random() - 0.5) * 0.22 * TIME_SCALE; }
+    if (d < radius + Math.max(b.w, b.h) / 2) {
+      damageBlock(b, dmg * Math.max(0, 1 - d / (radius * 1.25)) + 18);
+      if (!b.dead && b.body) {
+        const fall = Math.max(0, 1 - d / radius);
+        const imp = (3 + 10 * fall) * VEL_SCALE / Math.sqrt(Math.max(0.6, b.body.mass));
+        const a = Math.atan2(b.y - y - 18, b.x - x || 1);
+        Matter.Body.setVelocity(b.body, { x: b.body.velocity.x + Math.cos(a) * imp,
+                                          y: b.body.velocity.y + Math.sin(a) * imp - 2.2 * fall * VEL_SCALE });
+        Matter.Body.setAngularVelocity(b.body, b.body.angularVelocity + (Math.random() - 0.5) * 0.16);
+      }
+    }
   }
-  for (const p of pigs) {
-    if (p.dead) continue;
-    const d = Math.hypot(p.x - x, p.y - y);
-    if (d < radius) { damagePig(p, dmg * (1 - d / radius) + 25);
-      p.vx += (p.x - x) / (d + 20) * 8 * TIME_SCALE; p.vy -= 4 * TIME_SCALE; p.av += (Math.random() - 0.5) * 0.3 * TIME_SCALE; }
+  for (const pig of pigs) {
+    if (pig.dead) continue;
+    const d = Math.hypot(pig.x - x, pig.y - y);
+    if (d < radius + pig.r) {
+      damagePig(pig, dmg * Math.max(0, 1 - d / (radius * 1.25)) + 22);
+      if (!pig.dead && pig.body) {
+        const fall = Math.max(0, 1 - d / radius);
+        const imp = (4 + 11 * fall) * VEL_SCALE / Math.sqrt(Math.max(0.5, pig.body.mass));
+        const a = Math.atan2(pig.y - y - 16, pig.x - x || 1);
+        Matter.Body.setVelocity(pig.body, { x: pig.body.velocity.x + Math.cos(a) * imp,
+                                            y: pig.body.velocity.y + Math.sin(a) * imp - 2.6 * fall * VEL_SCALE });
+      }
+    }
   }
 }
 function damageBlock(b, dmg) {
-  if (b.dead) return;
+  if (b.dead || dmg <= 0) return;
+  syncEntity(b);
   b.hp -= dmg;
   if (b.hp <= 0) {
     b.dead = true;
@@ -479,141 +629,178 @@ function damageBlock(b, dmg) {
     burst(b.x, b.y, MATERIALS[b.m].color, 14, 4);
     debrisBurst(b.x, b.y, MATERIALS[b.m].color, 9);
     dustBurst(b.x, Math.min(b.y + b.h / 2, GROUND - 4), 7);
-    beep(180, 0.15, "square", 0.08, -80);
-    if (b.m === "tnt") setTimeout(() => explode(b.x, b.y, 130, 160), 60);
+    beep(180, 0.18, "square", 0.28, -80); sfxImpact(1.4);
+    const bx = b.x, by = b.y;
+    removeBody(b);
+    if (b.m === "tnt") pendingExplosions.push({ x: bx, y: by, radius: 100, dmg: 125, delay: 4 });
   }
 }
-function damagePig(p, dmg) {
-  if (p.dead) return;
-  p.hp -= dmg;
-  if (p.hp <= 0) {
-    p.dead = true;
-    addScore(PIG_SCORE, p.x, p.y - 24);
-    burst(p.x, p.y, "#b388ff", 24, 4.5);
-    beep(700, 0.25, "sine", 0.15, 500);
+function damagePig(pig, dmg) {
+  if (pig.dead || dmg <= 0) return;
+  syncEntity(pig);
+  pig.hp -= dmg;
+  if (pig.hp <= 0) {
+    pig.dead = true;
+    addScore(PIG_SCORE, pig.x, pig.y - 24);
+    burst(pig.x, pig.y, "#b388ff", 24, 4.5);
+    beep(700, 0.3, "sine", 0.4, 500);
+    removeBody(pig);
   }
 }
 
 /* ---------- 발사 ---------- */
+function makeProjectile(type, x, y, vx, vy) {
+  const spec = BIRDS[type];
+  const body = Matter.Bodies.circle(x, y, spec.r, {
+    density: 0.0045, friction: 0.35, frictionStatic: 0.5,
+    frictionAir: 0, restitution: 0.28, label: "craft",
+  });
+  Matter.Body.setVelocity(body, { x: vx, y: vy });
+  Matter.Body.setAngularVelocity(body, 0.06);
+  const p = { type, x, y, vx, vy, r: spec.r, abilityUsed: false, rest: 0, age: 0, trail: [], body };
+  body.plugin.ent = p; body.plugin.kind = "craft";
+  Matter.Composite.add(world, body);
+  projectiles.push(p);
+  return p;
+}
 function launch(dx, dy) {
   const type = queue.shift();
-  const spec = BIRDS[type];
-  const p = { type, x: SLING.x, y: SLING.y, vx: dx, vy: dy, r: spec.r,
-              abilityUsed: false, rest: 0, trail: [] };
-  projectiles.push(p);
-  flying = p; state = "fly"; settleTimer = 0;
-  beep(500, 0.3, "sine", 0.12, 600);
+  const p = makeProjectile(type, SLING.x, SLING.y, dx, dy);
+  flying = p; state = "fly"; settleTimer = 0; flySteps = 0; settleCount = 0;
+  sfxLaunch();
   updateHud();
+  return p;
 }
 function useAbility() {
   const p = flying;
-  if (!p || p.abilityUsed || state !== "fly") return;
+  if (!p || p.abilityUsed || state !== "fly" || p.dead) return;
+  syncEntity(p);
   p.abilityUsed = true;
   if (p.type === "blue") {
-    for (const off of [-2.2 * TIME_SCALE, 2.2 * TIME_SCALE]) {
-      projectiles.push({ ...p, vy: p.vy + off, abilityUsed: true, trail: [] });
+    const speed = Math.hypot(p.vx, p.vy), base = Math.atan2(p.vy, p.vx);
+    for (const off of [-0.13, 0.13]) {
+      const q = makeProjectile("blue", p.x, p.y - 4,
+        Math.cos(base + off) * speed, Math.sin(base + off) * speed);
+      q.abilityUsed = true;
     }
-    beep(900, 0.2, "sine", 0.12, 400);
+    sfxAbility();
   } else if (p.type === "yellow") {
     const s = Math.hypot(p.vx, p.vy) || 1;
-    p.vx += (p.vx / s) * 9 * TIME_SCALE; p.vy += (p.vy / s) * 9 * TIME_SCALE;
+    Matter.Body.setVelocity(p.body, { x: p.vx + (p.vx / s) * 8.5 * VEL_SCALE, y: p.vy + (p.vy / s) * 8.5 * VEL_SCALE });
     burst(p.x, p.y, "#fdd835", 14, 3);
-    beep(400, 0.25, "sawtooth", 0.1, 800);
+    sfxAbility(); noiseBurst(0.4, 0.4, 600, "bandpass", 3000);
   } else if (p.type === "black") {
-    explode(p.x, p.y, 125, 170);
-    p.rest = 999;
+    explode(p.x, p.y, 104, 138);
+    killProjectile(p);
+  }
+}
+function killProjectile(p) {
+  p.dead = true; p.rest = 999;
+  removeBody(p);
+}
+
+/* ---------- 충돌 피해 (Matter collisionStart) ----------
+   충격 속도가 임계값을 넘어야 피해가 들어간다. 1단계처럼 겹친 매 프레임
+   피해가 누적되지 않아, 약한 충돌로는 구조물이 잘 안 부서진다(난이도 상향). */
+let physicsStepCount = 0;
+function onCollisions(ev) {
+  for (const pair of ev.pairs) {
+    const a = pair.bodyA, b = pair.bodyB;
+    const ka = a.plugin.kind, kb = b.plugin.kind;
+    const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y) * IMPACT_SCALE;
+    if (rel < 2.1) continue;
+    handleHit(a, b, rel);
+    handleHit(b, a, rel);
+  }
+}
+function handleHit(self, other, rel) {
+  const kind = self.plugin.kind, oKind = other.plugin.kind;
+  const ent = self.plugin.ent;
+  if (!ent || ent.dead) return;
+  if (kind === "craft") {
+    const spec = BIRDS[ent.type];
+    if (oKind === "block") {
+      const blk = other.plugin.ent;
+      if (blk && !blk.dead) {
+        const mult = damageMultiplier(ent.type, blk.m);
+        if (mult > 1 && rel > 3.5)
+          floaters.push({ x: blk.x, y: blk.y - blk.h / 2 - 10, text: "상성!", life: 42 });
+        damageBlock(blk, rel * 6.2 * spec.power * mult);
+        sfxImpact(rel / 6);
+      }
+      if (ent.type === "black" && !ent.abilityUsed && rel > 3.2) {
+        ent.abilityUsed = true;
+        syncEntity(ent);
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+        killProjectile(ent);
+      }
+    } else if (oKind === "alien") {
+      const pig = other.plugin.ent;
+      if (pig && !pig.dead) damagePig(pig, rel * 7 * spec.power + 10);
+      if (ent.type === "black" && !ent.abilityUsed) {
+        ent.abilityUsed = true;
+        syncEntity(ent);
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+        killProjectile(ent);
+      }
+    } else if (other.label === "ground" && ent.type === "black" && !ent.abilityUsed && rel > 6.5) {
+      ent.abilityUsed = true;
+      syncEntity(ent);
+      pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+      killProjectile(ent);
+    }
+  } else if (kind === "alien") {
+    if (physicsStepCount - ent.lastDmgStep < 6) return;
+    let dmg = 0;
+    if (oKind === "block") dmg = rel * Math.min(22, 3 + other.mass * 1.6); /* 무거운 블록이 떨어지면 치명적 */
+    else if (other.label === "ground" || oKind === "alien") dmg = rel > 5 ? (rel - 3.6) * 11 : 0;
+    if (dmg > 4) { ent.lastDmgStep = physicsStepCount; damagePig(ent, dmg); sfxImpact(rel / 7); }
+  } else if (kind === "block") {
+    if (physicsStepCount - ent.lastDmgStep < 6) return;
+    let dmg = 0;
+    if (other.label === "ground") dmg = rel > 5.6 ? (rel - 4) * 17 : 0;      /* 낙하 충격 */
+    else if (oKind === "block") dmg = rel > 5 ? (rel - 3.6) * 13 : 0;          /* 블록끼리 연쇄 충격 */
+    if (dmg > 4) { ent.lastDmgStep = physicsStepCount; damageBlock(ent, dmg); sfxImpact(rel / 7); }
   }
 }
 
-/* ---------- 물리 ---------- */
-function circleRectHit(c, b) {
-  const nx = Math.max(b.x - b.w / 2, Math.min(c.x, b.x + b.w / 2));
-  const ny = Math.max(b.y - b.h / 2, Math.min(c.y, b.y + b.h / 2));
-  return Math.hypot(c.x - nx, c.y - ny) < c.r;
+/* ---------- 물리 스텝 ---------- */
+function maxWorldSpeed() {
+  let m = 0;
+  for (const b of blocks) if (!b.dead && b.body) m = Math.max(m, b.body.speed);
+  for (const pig of pigs) if (!pig.dead && pig.body) m = Math.max(m, pig.body.speed);
+  return m;
 }
-function stepProjectile(p) {
-  p.vy += GRAV;
-  p.x += p.vx; p.y += p.vy;
-  p.trail.push({ x: p.x, y: p.y });
-  if (p.trail.length > 43) p.trail.shift(); /* 속도가 느려진 만큼 잔상 개수를 늘려 궤도 길이 유지 */
-  const speed = Math.hypot(p.vx, p.vy);
-  const spec = BIRDS[p.type];
-
-  for (const b of blocks) {
-    if (b.dead || !circleRectHit(p, b)) continue;
-    const mult = damageMultiplier(p.type, b.m); /* 상성 재질이면 1.5배, 아니면 기본 */
-    if (mult > 1 && speed > 3 * TIME_SCALE)
-      floaters.push({ x: b.x, y: b.y - b.h / 2 - 10, text: "상성!", life: 42 });
-    damageBlock(b, speed / TIME_SCALE * 9 * spec.power * mult); /* 속도 저하분 보정 */
-    b.av += ((p.y - b.y) * p.vx - (p.x - b.x) * p.vy) * 0.00045 * spec.power;
-    b.vx += p.vx * 0.16 * spec.power;
-    if (b.dead) { p.vx *= 0.72; p.vy *= 0.72; }
-    else { p.vx *= -0.25; p.vy *= 0.4; p.x += p.vx * 2; }
-    if (p.type === "black" && !p.abilityUsed) { p.abilityUsed = true; explode(p.x, p.y, 125, 170); p.rest = 999; }
-  }
-  for (const pig of pigs) {
-    if (pig.dead) continue;
-    if (Math.hypot(p.x - pig.x, p.y - pig.y) < p.r + pig.r) {
-      damagePig(pig, speed / TIME_SCALE * 10 * spec.power + 15);
-      pig.vx += p.vx * 0.35; pig.av += p.vx * 0.012;
-      p.vx *= 0.55; p.vy *= 0.55;
-      if (p.type === "black" && !p.abilityUsed) { p.abilityUsed = true; explode(p.x, p.y, 125, 170); p.rest = 999; }
-    }
-  }
-  if (p.y + p.r > GROUND) {
-    p.y = GROUND - p.r;
-    p.vy *= -0.35; p.vx *= 0.65;
-    if (Math.abs(p.vy) < 1.2 * TIME_SCALE) p.vy = 0;
-    if (p.type === "black" && !p.abilityUsed && speed > 6 * TIME_SCALE) {
-      p.abilityUsed = true; explode(p.x, p.y, 125, 170); p.rest = 999;
-    }
-  }
-  if (speed < 0.9 * TIME_SCALE && p.y + p.r >= GROUND - 1) p.rest++; else if (p.rest < 900) p.rest = 0;
-  if (p.x > W + 60 || p.x < -60) p.rest = 999;
-}
-/* 받침이 사라진 블록·외계인은 떨어지고, 착지 충격으로 피해 */
-function stepFalling(obj, halfH, onLand) {
-  const bottom = obj.y + halfH;
-  let support = GROUND;
-  for (const b of blocks) {
-    if (b.dead || b === obj) continue;
-    const overlapX = Math.abs(b.x - obj.x) < (b.w / 2 + (obj.w ? obj.w / 2 : obj.r) - 4);
-    const top = b.y - b.h / 2;
-    if (overlapX && top >= bottom - 6 && top < support) support = top;
-  }
-  obj.x += obj.vx || 0;
-  obj.vx = (obj.vx || 0) * Math.pow(0.92, TIME_SCALE);
-  obj.angle = (obj.angle || 0) + (obj.av || 0);
-  obj.av = (obj.av || 0) * Math.pow(0.94, TIME_SCALE);
-  if (bottom < support - 1) {
-    obj.vy += GRAV; obj.y += obj.vy;
-    if (obj.y + halfH >= support) {
-      obj.y = support - halfH;
-      if (obj.vy > 5 * TIME_SCALE) onLand((obj.vy / TIME_SCALE - 4) * 14); /* 낙하 속도 저하분 보정 */
-      if (Math.abs(obj.av) > 0.02 * TIME_SCALE) obj.av *= -0.35; else obj.av = 0;
-      obj.vy = 0;
-    }
-  } else {
-    obj.vy = 0;
-    /* 착지 후 가까운 직각으로 서서히 정렬 */
-    const target = Math.round(obj.angle / (Math.PI / 2)) * (Math.PI / 2);
-    obj.angle += (target - obj.angle) * (1 - Math.pow(1 - 0.08, TIME_SCALE));
-  }
-}
+function worldSettled() { return maxWorldSpeed() < 0.45 * VEL_SCALE; }
 function step() {
   if (shake > 0) shake *= 0.85;
-  /* 화면 고정: 카메라가 발사체를 따라 좌우로 움직이지 않는다 (camX는 항상 0) */
   if (banner && --banner.life <= 0) banner = null;
+  physicsStepCount++;
 
-  projectiles = projectiles.filter(p => p.rest < Math.round(70 * TIME_SCALE));
-  for (const p of projectiles) stepProjectile(p);
-  /* 착지 충격 시 먼지가 피어올라 연쇄 붕괴가 눈에 보이게 */
-  for (const b of blocks) if (!b.dead) stepFalling(b, b.h / 2, d => {
-    damageBlock(b, d); dustBurst(b.x, Math.min(b.y + b.h / 2, GROUND - 4), 8);
-  });
-  for (const pig of pigs) if (!pig.dead) stepFalling(pig, pig.r, d => {
-    damagePig(pig, d); dustBurst(pig.x, Math.min(pig.y + pig.r, GROUND - 4), 6);
-  });
+  /* 예약된 폭발·능력 (스텝 단위) */
+  for (const ex of pendingExplosions) ex.delay--;
+  const due = pendingExplosions.filter(ex => ex.delay <= 0);
+  pendingExplosions = pendingExplosions.filter(ex => ex.delay > 0);
+  for (const ex of due) explode(ex.x, ex.y, ex.radius, ex.dmg);
+  if (pendingAbility && --pendingAbility.delay <= 0) { pendingAbility = null; useAbility(); }
+
+  if (engine && screen === "game") Matter.Engine.update(engine, 1000 / 60);
+  syncAll();
+
+  /* 발사체 수명: 느려지거나 화면을 벗어나면 정리 */
+  for (const p of projectiles) {
+    if (p.dead) continue;
+    p.age++;
+    p.trail.push({ x: p.x, y: p.y });
+    if (p.trail.length > 43) p.trail.shift();
+    const speed = Math.hypot(p.vx, p.vy);
+    if ((speed < 1.1 * VEL_SCALE && p.y > GROUND - p.r - 26) || p.age > 60 * 16) p.rest++;
+    else if (p.rest < 900) p.rest = 0;
+    if (p.x > W + 90 || p.x < -90 || p.y > H + 90) killProjectile(p);
+    else if (p.rest > 55) killProjectile(p);
+  }
+  projectiles = projectiles.filter(p => !p.dead);
+  if (flying && flying.dead) flying = projectiles[0] || null;
   for (const pig of pigs) if (pig.hop > 0) pig.hop--;
 
   particles = particles.filter(pt => --pt.life > 0);
@@ -628,10 +815,16 @@ function step() {
   for (const f of floaters) f.y -= 0.8;
 
   if (state === "fly") {
-    const busy = projectiles.length > 0 || blocks.some(b => !b.dead && b.vy > 0.5 * TIME_SCALE);
-    if (!busy) {
-      if (++settleTimer > Math.round(45 * TIME_SCALE)) endTurn();
-    } else settleTimer = 0;
+    flySteps++;
+    const quiet = projectiles.length === 0 && pendingExplosions.length === 0;
+    if (quiet && worldSettled()) { if (++settleCount > 38) endTurn(); }
+    else if (quiet && maxWorldSpeed() < 1.35 * VEL_SCALE) { if (++settleCount > 110) endTurn(); }
+    else settleCount = 0;
+    if (flySteps > 60 * 20) { /* 안전장치: 20초 넘으면 턴 종료 */
+      for (const p of [...projectiles]) killProjectile(p);
+      projectiles = [];
+      endTurn();
+    }
   }
 }
 /* 실패 연출: 살아남은 외계인이 통통 튀며 비웃는다. 약 1.1초, 다음 조준은 바로 가능 */
@@ -643,8 +836,8 @@ function triggerTaunt(allHop = false) {
             until: performance.now() + 1100 };
   if (allHop) alive.forEach(p => p.hop = 58);
   else pig.hop = 58;
-  beep(880, 0.09, "sine", 0.06, 220); /* 가벼운 웃음소리 */
-  setTimeout(() => beep(990, 0.09, "sine", 0.06, 220), 130);
+  beep(880, 0.1, "sine", 0.22, 220); /* 가벼운 웃음소리 */
+  setTimeout(() => beep(990, 0.1, "sine", 0.22, 220), 130);
 }
 function endTurn() {
   flying = null;
@@ -674,12 +867,12 @@ function win() {
     `레벨 점수 ${levelScore.toLocaleString()}점` + (bonus ? ` (남은 장비 보너스 +${bonus.toLocaleString()})` : "") +
     (newLevelBest ? " · 🏆 레벨 최고 경신!" : ` · 레벨 최고 ${progress.levels[levelIdx].best.toLocaleString()}점`) +
     ` · 누적 ${score.toLocaleString()}점`);
-  beep(660, 0.2); setTimeout(() => beep(880, 0.2), 160); setTimeout(() => beep(1100, 0.35), 320);
+  beep(660, 0.22, "sine", 0.4); setTimeout(() => beep(880, 0.22, "sine", 0.4), 160); setTimeout(() => beep(1100, 0.4, "sine", 0.45), 320);
 }
 function lose() {
   state = "done";
   triggerTaunt(true); /* 외계인 전원 승리 반응을 먼저 보여주고 결과창을 띄운다 */
-  beep(300, 0.4, "sine", 0.12, -150);
+  beep(300, 0.45, "sine", 0.35, -150);
   setTimeout(() => {
     if (state === "done") /* 그 사이 다시 하기를 눌렀으면 띄우지 않음 */
       showOverlay("😢 탐사 실패…", "", "외계인이 아직 남아 있어요. 각도와 능력을 바꿔 다시 도전해 보세요.");
@@ -912,11 +1105,20 @@ function drawAlien(p) {
     ctx.strokeStyle = "#311b92"; ctx.lineWidth = 2; /* 입 */
     ctx.beginPath(); ctx.arc(0, r * 0.38, r * 0.26, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   }
-  if (p.hp < 40) { /* 다친 표시 */
+  if (p.hp < p.maxHp) { /* 다친 표시 */
     ctx.strokeStyle = "rgba(20,0,40,.55)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(r * 0.6, r * 0.7); ctx.stroke();
   }
   ctx.restore();
+}
+/* 원 vs 회전한 사각형(블록) 충돌 판정 — 궤적 미리보기용 */
+function circleRotatedRectHit(cx, cy, r, b) {
+  const cos = Math.cos(-(b.angle || 0)), sin = Math.sin(-(b.angle || 0));
+  const dx = cx - b.x, dy = cy - b.y;
+  const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+  const nx = Math.max(-b.w / 2, Math.min(lx, b.w / 2));
+  const ny = Math.max(-b.h / 2, Math.min(ly, b.h / 2));
+  return Math.hypot(lx - nx, ly - ny) < r;
 }
 function drawBlock(b) {
   const m = MATERIALS[b.m];
@@ -1007,6 +1209,7 @@ function drawBlock(b) {
   ctx.restore();
 }
 function draw() {
+  syncAll(); /* Matter 강체 좌표·각도를 그리기용으로 동기화 */
   ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
   ctx.save();
   /* 폭발 때도 화면이 흔들리지 않게 고정 */
@@ -1023,9 +1226,15 @@ function draw() {
     ctx.fillStyle = neb; ctx.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
   });
   const now = performance.now();
-  for (const st of starField.slice(0, theme.stars)) {
-    ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(now / 900 + st.phase));
-    ctx.fillStyle = "#ffffff";
+  /* 별 대부분은 고정 밝기, 소수(27개 중 1개꼴, 화면에 3~6개)만 은은하게 깜빡인다.
+     기존 그리기 루프 안에서 투명도 계산만 바꾸므로 성능 부담은 사실상 없다. */
+  ctx.fillStyle = "#ffffff";
+  const starCount = Math.min(theme.stars, starField.length);
+  for (let i = 0; i < starCount; i++) {
+    const st = starField[i];
+    ctx.globalAlpha = i % 27 === 0
+      ? 0.5 + 0.5 * Math.abs(Math.sin(now / 1100 + st.phase))
+      : 0.8;
     ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -1106,26 +1315,31 @@ function draw() {
       ctx.strokeStyle = "rgba(77,208,225,.9)"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(SLING.x - 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(SLING.x + 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
-      /* 궤적 미리보기: 실제 발사 물리와 같은 식으로, 땅·블록·외계인에
-         처음 닿는 지점까지 끝까지 시뮬레이션한다. 점은 전부 같은 크기의 하얀 점 */
+      /* 궤적 미리보기: Matter 물리와 같은 적분 순서(위치 이동 후 중력 가산)로
+         땅·블록(회전 반영)·외계인에 처음 닿는 지점까지 시뮬레이션한다.
+         난이도 절충: 레벨 1~3은 목적지까지 전부, 이후 레벨은 점점 짧게만 보여줘
+         착지 지점은 감으로 잡아야 한다(완전히 없애지는 않음). */
       const r = BIRDS[current].r;
+      const previewFrac = [1, 1, 1, 0.78, 0.72, 0.66, 0.6, 0.55, 0.5, 0.45][levelIdx] ?? 0.5;
       let px = SLING.x, py = SLING.y, vx = (SLING.x - bx) * LAUNCH, vy = (SLING.y - by) * LAUNCH;
+      const pts = [];
       let endX = null, endY = null;
       for (let i = 0; i < 400; i++) {
-        vy += GRAV; px += vx; py += vy;
+        px += vx; py += vy; vy += GRAV;
         if (py + r > GROUND) { endX = px; endY = GROUND - r; break; }
-        const probe = { x: px, y: py, r };
-        if (blocks.some(b => !b.dead && circleRectHit(probe, b)) ||
-            pigs.some(p => !p.dead && Math.hypot(px - p.x, py - p.y) < r + p.r)) {
+        if (blocks.some(b => !b.dead && circleRotatedRectHit(px, py, r, b)) ||
+            pigs.some(pg => !pg.dead && Math.hypot(px - pg.x, py - pg.y) < r + pg.r)) {
           endX = px; endY = py; break;
         }
-        if (i % 2 === 0) {
-          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
-        }
+        if (i % 2 === 0) pts.push({ x: px, y: py });
       }
-      if (endX !== null) aimEnd = { x: endX, y: endY, r };
+      const showCount = Math.max(4, Math.floor(pts.length * previewFrac));
+      for (const pt of pts.slice(0, showCount)) {
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
+      }
+      if (endX !== null && previewFrac >= 1) aimEnd = { x: endX, y: endY, r };
     }
     drawCraft(bx, by, current, aiming ? Math.atan2(SLING.y - by, SLING.x - bx) : 0);
     /* 대기 중인 탐사 장비 */
@@ -1373,15 +1587,33 @@ function startLevel(idx) {
   showScreen("game");
 }
 function refreshSoundButtons() {
-  $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
-  $("menuSoundBtn").textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+  const audible = soundOn && volume > 0;
+  $("soundBtn").textContent = audible ? "🔊" : "🔇";
+  $("menuSoundBtn").textContent = audible ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+  const pct = Math.round(volume * 100);
+  for (const id of ["volumeSlider", "menuVolumeSlider"]) {
+    const el = $(id);
+    if (el && Number(el.value) !== pct) el.value = pct;
+  }
+  for (const id of ["volumeLabel", "menuVolumeLabel"]) {
+    const el = $(id);
+    if (el) el.textContent = pct + "%";
+  }
 }
 function toggleSound() {
-  soundOn = !soundOn;
-  saveProgress();
-  refreshSoundButtons();
-  if (soundOn) { beep(660, 0.12); startMusic(); }
-  else { musicWanted = false; stopMusic(); }
+  if (soundOn && volume > 0) {
+    soundOn = false;
+    saveProgress();
+    refreshSoundButtons();
+    musicWanted = false; stopMusic();
+  } else {
+    soundOn = true;
+    if (volume <= 0) volume = lastAudibleVolume || 1; /* 음소거 상태에서 켜면 이전 볼륨 복원 */
+    saveProgress();
+    applyVolume();
+    refreshSoundButtons();
+    beep(660, 0.12); startMusic();
+  }
 }
 function setPaused(on) {
   if (screen !== "game") return;
@@ -1410,6 +1642,11 @@ $("nextBtn").addEventListener("click", () => {
   if (levelIdx < LEVELS.length - 1) { levelStartScore = score; loadLevel(++levelIdx); }
 });
 $("soundBtn").addEventListener("click", toggleSound);
+for (const id of ["volumeSlider", "menuVolumeSlider"]) {
+  const el = $(id);
+  if (el) el.addEventListener("input", () => setVolume(Number(el.value) / 100));
+}
+refreshSoundButtons(); /* 저장된 볼륨/소리 상태를 슬라이더에 반영 */
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" || e.key === "p" || e.key === "P") {
     if (screen === "game") setPaused(!paused);
@@ -1424,3 +1661,64 @@ banner = null; /* 메뉴 배경 장면에는 레벨 배너를 띄우지 않는�
 showScreen("menu");
 fitCanvas(); /* 첫 프레임부터 고해상도로 */
 loop();
+
+/* ---------- PWA 서비스 워커 등록 (GitHub Pages에서 홈 화면 설치·오프라인) ----------
+   file:// 미리보기나 Streamlit iframe에서는 등록이 실패할 수 있어 조용히 무시한다. */
+try {
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+} catch (e) { /* 무시 */ }
+
+/* ---------- 솔버/테스트용 API (자동 검증 하네스에서 사용) ---------- */
+function serializeState() {
+  syncAll();
+  const pack = e => ({ x: e.x, y: e.y, angle: e.angle || 0, vx: e.vx || 0, vy: e.vy || 0,
+                       av: e.av || 0, hp: e.hp, dead: e.dead });
+  return JSON.stringify({ levelIdx, queue: [...queue], score, levelStartScore,
+    blocks: blocks.map(pack), pigs: pigs.map(pack) });
+}
+function restoreState(json) {
+  const st = JSON.parse(json);
+  loadLevel(st.levelIdx);
+  const apply = (ent, saved) => {
+    ent.hp = saved.hp; ent.dead = saved.dead;
+    if (saved.dead) { removeBody(ent); return; }
+    Matter.Body.setPosition(ent.body, { x: saved.x, y: saved.y });
+    Matter.Body.setAngle(ent.body, saved.angle);
+    Matter.Body.setVelocity(ent.body, { x: saved.vx, y: saved.vy });
+    Matter.Body.setAngularVelocity(ent.body, saved.av);
+  };
+  blocks.forEach((b, i) => apply(b, st.blocks[i]));
+  pigs.forEach((pg, i) => apply(pg, st.pigs[i]));
+  queue = [...st.queue]; score = st.score; levelStartScore = st.levelStartScore;
+  state = "aim"; flying = null; projectiles = [];
+  syncAll(); updateHud();
+}
+if (typeof window !== "undefined") {
+  window.SpaceGame = {
+    LEVELS, BIRDS, MATERIALS, LAUNCH, GRAV, SLING,
+    startLevel, loadLevel, serializeState, restoreState,
+    launchWithAbility(dx, dy, abilityDelay = -1) {
+      const p = launch(dx, dy);
+      if (abilityDelay >= 0) pendingAbility = { delay: abilityDelay };
+      return p;
+    },
+    step(n = 1) { for (let i = 0; i < n; i++) step(); },
+    runUntilTurnEnd(maxSteps = 60 * 22) {
+      let n = 0;
+      while (state === "fly" && n < maxSteps) { step(); n++; }
+      return n;
+    },
+    get state() { return state; },
+    get volume() { return volume; },
+    get soundOn() { return soundOn; },
+    setVolume, toggleSound,
+    get masterGainValue() { return masterGain ? masterGain.gain.value : null; },
+    get engineGravity() { return engine ? engine.gravity.y : null; },
+    get queue() { return [...queue]; },
+    get score() { return score; },
+    aliveAliens() { return pigs.filter(pg => !pg.dead).length; },
+    alienHpLeft() { return pigs.reduce((sum, pg) => sum + Math.max(0, pg.hp), 0); },
+    setScreen(name) { screen = name; },
+  };
+}
