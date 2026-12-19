@@ -1,45 +1,88 @@
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"Segoe UI",system-ui,sans-serif;background:linear-gradient(#1b2a4a,#0e1626);color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px}
-header{width:min(960px,100%);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-h1{font-size:26px}h1 span{font-size:15px;color:#9fc3ff;font-weight:500}
-.hud{display:flex;gap:16px;align-items:center;font-size:15px}
+html,body{height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+body{font-family:"Segoe UI",system-ui,sans-serif;background:linear-gradient(#171038,#070b24);color:#fff;height:100dvh;display:flex;flex-direction:column;align-items:center;padding:8px 10px;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 헤더·푸터는 얇게, 남는 높이는 전부 게임 화면에 준다 */
+header{width:min(1600px,100%);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:6px;flex:0 0 auto}
+h1{font-size:22px}h1 span{font-size:14px;color:#9fc3ff;font-weight:500}
+.hud{display:flex;gap:14px;align-items:center;font-size:15px;flex-wrap:wrap}
 .hud b{color:#ffd54a}
-button{background:#2e4a7d;color:#fff;border:1px solid #4a6ea8;border-radius:8px;padding:6px 14px;font-size:15px;cursor:pointer}
+button{background:#2e4a7d;color:#fff;border:1px solid #4a6ea8;border-radius:10px;padding:6px 14px;font-size:15px;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation}
 button:hover{background:#3a5c99}
-main{position:relative;width:min(960px,100%)}
-canvas{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);touch-action:none;cursor:grab}
+button.primary{background:#6a1b9a;border-color:#ab47bc;font-size:18px;font-weight:700}
+button.primary:hover{background:#7b1fa2}
+/* 게임 영역: 뷰포트 안에서 16:9를 유지하며 가능한 한 크게.
+   Streamlit iframe 안에서도 iframe 높이가 곧 뷰포트라 작게 뜨지 않는다 */
+main{position:relative;flex:1 1 auto;min-height:0;width:min(1600px,100%,calc((100dvh - 118px)*16/9));margin:auto}
+canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
-#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,28,.55);border-radius:14px}
+footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-size:13.5px;line-height:1.5;text-align:center}
+.rotateHint{display:none;color:#ffd54a;font-weight:600}
+
+/* ---------- 메뉴·레벨 선택·플레이 방법·일시정지 화면 ---------- */
+.screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,28,.45);border-radius:14px;padding:12px;z-index:5}
+.screen.hidden{display:none}
+.panel{background:rgba(22,38,63,.96);border:1px solid #33507e;border-radius:18px;padding:24px 34px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.6);max-height:100%;overflow-y:auto}
+.panel h2{font-size:28px;margin-bottom:6px}
+.widePanel{width:min(760px,100%)}
+.gameTitle{font-size:44px !important;letter-spacing:1px}
+.gameSub{color:#9fc3ff;font-size:16px;margin-bottom:14px}
+.menuStats{display:flex;gap:22px;justify-content:center;font-size:18px;font-weight:700;color:#ffd54a;margin-bottom:18px}
+.panelSub{color:#ffd54a;font-weight:700;margin-bottom:14px}
+.menuButtons{display:flex;flex-direction:column;gap:10px;min-width:min(300px,78vw)}
+.menuButtons button{padding:12px 20px;font-size:17px}
+.backBtn{margin-top:16px;padding:10px 22px}
+#levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.levelCard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;border-radius:12px;background:#24406b;border:1px solid #3d619c;color:#fff;cursor:pointer;min-height:96px}
+.levelCard:hover:not(:disabled){background:#2e5290}
+.levelCard:disabled{opacity:.45;cursor:not-allowed}
+.levelCard .lvNum{font-size:22px;font-weight:800}
+.levelCard .lvName{font-size:13px;color:#c7d8f2}
+.levelCard .lvTheme{font-size:11px;color:#e6dcff;opacity:.9}
+.levelCard .lvStars{font-size:16px;color:#ffd54a;letter-spacing:2px;min-height:20px}
+.levelCard .lvBest{font-size:11.5px;color:#9fc3ff;min-height:14px}
+.howPanel{text-align:left}
+.howPanel h2{text-align:center}
+.howBody{max-height:52dvh;overflow-y:auto;padding-right:6px;line-height:1.65;font-size:15px}
+.howBody h3{margin:14px 0 6px;color:#ffd54a;font-size:17px}
+.howBody ul{margin-left:20px}
+.tierTable{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:14px}
+.tierTable th,.tierTable td{border:1px solid #33507e;padding:6px 8px;text-align:left}
+.tierTable th{background:rgba(106,27,154,.45);color:#f3e5f5}
+.tierTable td{background:rgba(10,20,45,.45)}
+.howPanel .backBtn{display:block;margin:16px auto 0}
+
+/* ---------- 레벨 결과 ---------- */
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,28,.55);border-radius:14px;z-index:6}
 #overlay.hidden{display:none}
-.card{background:#16263f;border:1px solid #33507e;border-radius:16px;padding:28px 36px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.6)}
+.card{background:#16263f;border:1px solid #33507e;border-radius:16px;padding:26px 34px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.6);max-width:94%}
 .card h2{font-size:30px;margin-bottom:8px}
 #stars{font-size:40px;letter-spacing:8px;color:#ffd54a;min-height:52px}
 .card p{color:#c7d8f2;margin-bottom:18px}
-.row{display:flex;gap:12px;justify-content:center}
-.row button{padding:10px 22px;font-size:16px}
-#nextBtn{background:#2e7d32;border-color:#43a047}
-footer{width:min(960px,100%);margin-top:10px;color:#a9c2e4;font-size:14px;line-height:1.7;text-align:center}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.row button{padding:10px 20px;font-size:16px}
+#nextBtn{background:#6a1b9a;border-color:#ab47bc}
 
-/* ---------- 모바일 터치 다듬기 ---------- */
-html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
-body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-button{min-height:44px;min-width:44px;touch-action:manipulation}
-.rotateHint{display:none;color:#ffd54a;font-weight:600}
 @media (max-width:640px){
-  body{padding:8px}
-  header{margin-bottom:6px}
-  h1{font-size:20px} h1 span{font-size:13px}
-  .hud{gap:10px;font-size:14px}
+  body{padding:6px}
+  h1{font-size:18px} h1 span{font-size:12px}
+  .hud{gap:9px;font-size:13.5px}
+  .gameTitle{font-size:32px !important}
+  .panel{padding:18px 20px}
+  #levelGrid{grid-template-columns:repeat(3,1fr)}
   .card{padding:20px 22px} .card h2{font-size:24px}
-  footer{font-size:12.5px;line-height:1.55;margin-top:8px}
+  footer{font-size:12px}
 }
 @media (max-width:640px) and (orientation:portrait){
-  .rotateHint{display:block}
+  .rotateHint{display:inline}
 }
 @media (orientation:landscape) and (max-height:540px){
-  body{padding:6px}
-  header{margin-bottom:4px}
-  h1{font-size:18px}
+  body{padding:4px 6px}
+  header{margin-bottom:3px}
+  h1{font-size:17px}
   footer{display:none}
-  main{width:min(960px,100%,calc((100dvh - 72px)*16/9))}
+  main{width:min(1600px,100%,calc((100dvh - 58px)*16/9))}
+  .gameTitle{font-size:30px !important}
+  .panel{padding:14px 24px}
+  .menuButtons button{padding:8px 18px;font-size:16px}
+  .levelCard{min-height:78px;padding:8px 4px}
 }

@@ -1,4 +1,4 @@
-"""새총 대작전 (Slingshot Siege) — Streamlit 앱
+"""우주 탐사대 대작전 (Star Expedition) — Streamlit 앱
 
 게임 본체는 project-2/ 의 HTML/CSS/JavaScript 파일이 원본이다.
 이 파일은 그 파일들을 읽어 하나의 HTML로 합쳐 Streamlit 화면 안에
@@ -37,8 +37,8 @@ def build_game_html() -> str:
 
 def main() -> None:
     st.set_page_config(
-        page_title="새총 대작전 — Slingshot Siege",
-        page_icon="🐦",
+        page_title="우주 탐사대 대작전 — Star Expedition",
+        page_icon="🚀",
         layout="wide",
     )
     # Streamlit 기본 여백과 메뉴를 줄여 게임이 화면을 최대한 쓰게 한다.
