@@ -1,5 +1,5 @@
 /* 우주 탐사대 대작전 서비스 워커: 오프라인 캐시 (PWA) */
-const CACHE = "space-expedition-v3";
+const CACHE = "space-expedition-v6";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./script.js",
   "./vendor/matter.min.js", "./manifest.webmanifest",

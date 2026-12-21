@@ -25,7 +25,7 @@
     <button id="pauseBtn" type="button" title="일시정지">⏸</button>
     <button id="restartBtn" type="button">↻ 다시</button>
     <button id="soundBtn" type="button" title="소리 켜기/끄기">🔊</button>
-    <label class="volWrap" title="볼륨 조절"><input id="volumeSlider" type="range" min="0" max="100" step="1" value="100" aria-label="볼륨 조절"><span id="volumeLabel">100%</span></label>
+    <label class="volWrap" title="볼륨 조절"><input id="volumeSlider" type="range" min="0" max="100" step="1" value="50" aria-label="볼륨 조절"><span id="volumeLabel">50%</span></label>
   </div>
 </header>
 <main>
@@ -45,7 +45,7 @@
         <button id="levelSelectBtn" type="button">🗺️ 레벨 선택</button>
         <button id="howBtn" type="button">❓ 플레이 방법</button>
         <button id="menuSoundBtn" type="button">🔊 소리 켜짐</button>
-        <label class="volWrap menuVol" title="볼륨 조절"><span>🔈 볼륨</span><input id="menuVolumeSlider" type="range" min="0" max="100" step="1" value="100" aria-label="볼륨 조절"><span id="menuVolumeLabel">100%</span></label>
+        <label class="volWrap menuVol" title="볼륨 조절"><span>🔈 볼륨</span><input id="menuVolumeSlider" type="range" min="0" max="100" step="1" value="50" aria-label="볼륨 조절"><span id="menuVolumeLabel">50%</span></label>
       </div>
     </div>
   </section>
@@ -68,7 +68,7 @@
         <h3>조작법</h3>
         <ul>
           <li>발사 거치대의 로켓 근처를 눌러 <b>뒤로 당겨 놓으면</b> 발사됩니다. 살짝만 당겼다 놓으면 발사가 취소돼요.</li>
-          <li>당기는 동안 <b>궤적이 하얀 점</b>으로 표시돼요. 레벨 1~3은 닿는 위치까지 보이지만, 이후 레벨은 궤적이 점점 짧게만 보여 착지 지점을 감으로 잡아야 해요.</li>
+          <li>당기는 동안 <b>궤적이 하얀 점</b>으로 닿는 위치까지 표시돼요.</li>
           <li>날아가는 중에 화면을 누르면 탐사 장비의 <b>특수 능력</b>이 발동합니다.</li>
           <li>휴대폰에서는 손가락을 누른 지점 기준으로 당기면 장비가 손가락 위로 떠서 궤적이 잘 보여요. 가로 화면을 추천합니다.</li>
           <li>⏸ 버튼이나 <b>Esc / P</b> 키로 일시정지할 수 있어요.</li>
@@ -86,9 +86,9 @@
         <table class="tierTable">
           <thead><tr><th>단계</th><th>재질</th><th>내구도</th><th>상성 장비 (피해 1.5배)</th></tr></thead>
           <tbody>
-            <tr><td>1단계 · 약함</td><td>🧊 얼음 결정</td><td>30</td><td>🛸 삼중 탐사선</td></tr>
-            <tr><td>2단계 · 중간</td><td>🔩 우주 합금</td><td>80</td><td>⚡ 부스터 로켓</td></tr>
-            <tr><td>3단계 · 강함</td><td>🪨 암석</td><td>180</td><td>🛰️ 반물질 위성</td></tr>
+            <tr><td>1단계 · 약함</td><td>🧊 얼음 결정</td><td>25</td><td>🛸 삼중 탐사선</td></tr>
+            <tr><td>2단계 · 중간</td><td>🔩 우주 합금</td><td>65</td><td>⚡ 부스터 로켓</td></tr>
+            <tr><td>3단계 · 강함</td><td>🪨 암석</td><td>150</td><td>🛰️ 반물질 위성</td></tr>
             <tr><td>특수</td><td>💥 반물질 폭탄</td><td>10</td><td>맞히면 연쇄 대폭발</td></tr>
           </tbody>
         </table>
@@ -101,7 +101,7 @@
         <h3>점수와 별</h3>
         <ul>
           <li>외계인 1,000점 · 얼음 결정 100점 · 우주 합금 150점 · 암석 250점 · 반물질 폭탄 500점</li>
-          <li>레벨 클리어 시 남은 장비 1개당 보너스 1,500점. 후반 레벨은 장비가 외계인보다 적어 한 발로 여러 마리를 처리해야 해요.</li>
+          <li>레벨 클리어 시 남은 장비 1개당 보너스 1,500점. 장비를 아낄수록 별이 오르니, 한 발로 여러 마리를 처리하면 좋아요.</li>
           <li>레벨 점수에 따라 별 1~3개를 받고, 레벨별 최고 점수와 별이 저장됩니다.</li>
           <li>이전 레벨을 클리어하면 다음 레벨이 열립니다.</li>
         </ul>
