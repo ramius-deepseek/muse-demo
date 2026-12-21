@@ -48,9 +48,9 @@ const BIRDS = {
    점수: 외계인 1,000 / 얼음 결정 100 / 우주 합금 150 / 암석 250 / 반물질 폭탄 500 / 남은 장비 보너스 2,000
    (재료 내부 키는 기존 레벨 데이터 호환을 위해 유지) */
 const MATERIALS = {
-  glass: { hp: 30,  tier: 1, tierName: "약함", color: "#b8ecff", edge: "#62b6d6", score: 100, name: "얼음 결정" },
-  wood:  { hp: 80,  tier: 2, tierName: "중간", color: "#5b7fa6", edge: "#2f4356", score: 150, name: "우주 합금" },
-  stone: { hp: 180, tier: 3, tierName: "강함", color: "#77675c", edge: "#33291f", score: 250, name: "암석" },
+  glass: { hp: 25,  tier: 1, tierName: "약함", color: "#b8ecff", edge: "#62b6d6", score: 100, name: "얼음 결정" },
+  wood:  { hp: 65,  tier: 2, tierName: "중간", color: "#5b7fa6", edge: "#2f4356", score: 150, name: "우주 합금" },
+  stone: { hp: 150, tier: 3, tierName: "강함", color: "#77675c", edge: "#33291f", score: 250, name: "암석" },
   tnt:   { hp: 10,  tier: 0, tierName: "특수", color: "#6a1b9a", edge: "#e040fb", score: 500, name: "반물질 폭탄" },
 };
 /* 상성 피해 배율: 상성 재질이면 1.5배, 아니면 1배(패널티 없음 → 기존 밸런스 유지) */
@@ -61,20 +61,21 @@ function damageMultiplier(craftType, materialKey) {
 }
 const PIG_SCORE = 1000, BIRD_BONUS = 1500; /* 남은 장비 보너스 축소: 별 3개는 숙련자용 */
 
-/* 2단계 난이도 재설계: 장비 수를 줄이고(레벨 후반은 외계인보다 장비가 적어
-   한 발로 여러 마리를 처리해야 함), 외계인은 구조물 안쪽·아래쪽에 보호 배치,
-   강한 재질 비중과 받침 안정성을 높였다. 약한 받침·반물질 폭탄을 노려야 무너진다.
-   alienHp: 레벨이 오를수록 외계인 체력도 오른다. 모든 레벨은 자동 솔버로
-   클리어 가능함을 검증했다(README 참고). */
+/* 난이도 완화 조정(2026-12-21): 중간 난이도에서도 레벨 1을 못 깬다는
+   플레이 의견을 반영해 한 단계 더 쉽게 했다. 레벨 1은 튜토리얼답게
+   외계인 체력 38·장비 5개로 확실히 쉽게, 전체 외계인 체력은 38~69,
+   재질 내구도는 25/65/150으로 낮춰 구조물이 시원하게 무너지고,
+   궤적은 전 레벨 목적지까지 표시한다. 자동 솔버로 전 레벨 클리어와
+   사용 장비 수를 검증했다(README 참고). */
 const LEVELS = [
-  { name: "착륙 지점", alienHp: 55, birds: ["red", "red", "blue"],
+  { name: "착륙 지점", alienHp: 38, birds: ["red", "red", "blue", "yellow", "red"],
     blocks: [
       [700,470,16,60,"wood"],[760,470,16,60,"wood"],[730,433,110,14,"wood"],
       [705,403,16,46,"glass"],[755,403,16,46,"glass"],[730,374,95,12,"wood"],
       [822,470,16,60,"stone"],[888,470,16,60,"stone"],[855,433,95,14,"glass"],
     ],
     pigs: [[730,481,19],[730,352,16],[855,482,18]] },
-  { name: "쌍둥이 안테나 탑", alienHp: 70, birds: ["blue", "yellow", "black"],
+  { name: "쌍둥이 안테나 탑", alienHp: 51, birds: ["blue", "yellow", "red", "black"],
     blocks: [
       [640,470,16,60,"glass"],[700,470,16,60,"glass"],[670,433,110,14,"wood"],
       [645,403,16,46,"wood"],[695,403,16,46,"wood"],[670,374,95,12,"glass"],
@@ -82,7 +83,7 @@ const LEVELS = [
       [820,388,44,44,"tnt"],[820,360,90,12,"wood"],
     ],
     pigs: [[670,481,19],[670,353,15],[820,480,20],[820,339,15]] },
-  { name: "암석 기지", alienHp: 75, birds: ["yellow", "blue", "red", "black"],
+  { name: "암석 기지", alienHp: 54, birds: ["yellow", "blue", "red", "yellow", "black"],
     blocks: [
       [600,455,18,90,"stone"],[660,455,18,90,"stone"],[630,403,110,14,"stone"],
       [630,374,44,44,"tnt"],[630,346,100,12,"wood"],
@@ -91,7 +92,7 @@ const LEVELS = [
       [868,455,18,90,"stone"],[930,455,18,90,"stone"],[899,403,95,14,"stone"],[899,374,44,44,"tnt"],
     ],
     pigs: [[630,479,21],[630,325,15],[780,481,19],[780,337,15],[899,481,19]] },
-  { name: "궤도 다리", alienHp: 75, birds: ["yellow", "black", "blue"],
+  { name: "궤도 다리", alienHp: 54, birds: ["yellow", "red", "black", "blue"],
     blocks: [
       [600,455,22,90,"stone"],[845,455,22,90,"stone"],[722,403,300,14,"stone"],
       [665,470,16,60,"glass"],[785,470,16,60,"glass"],
@@ -99,7 +100,7 @@ const LEVELS = [
       [695,317,16,46,"stone"],[750,317,16,46,"stone"],[722,288,100,12,"stone"],
     ],
     pigs: [[705,482,18],[752,482,18],[722,381,15],[722,267,15],[925,482,18]] },
-  { name: "피라미드 기지", alienHp: 82, birds: ["blue", "yellow", "black"],
+  { name: "피라미드 기지", alienHp: 60, birds: ["blue", "yellow", "red", "black"],
     blocks: [
       [610,482,70,36,"stone"],[690,482,70,36,"stone"],[770,482,70,36,"stone"],[850,482,70,36,"stone"],
       [650,446,70,36,"wood"],[730,446,36,36,"tnt"],[810,446,70,36,"wood"],
@@ -107,7 +108,7 @@ const LEVELS = [
       [730,374,70,36,"wood"],
     ],
     pigs: [[540,482,18],[620,413,15],[840,413,15],[730,341,15],[920,482,18]] },
-  { name: "삼중 관측탑", alienHp: 72, birds: ["blue", "yellow", "black"],
+  { name: "삼중 관측탑", alienHp: 46, birds: ["blue", "yellow", "red", "black"],
     blocks: [
       [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"stone"],
       [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"wood"],
@@ -117,7 +118,7 @@ const LEVELS = [
       [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
     ],
     pigs: [[590,482,18],[730,482,18],[870,482,18],[575,307,15],[715,307,15],[855,307,15]] },
-  { name: "계단 기지", alienHp: 88, birds: ["yellow", "red", "black"],
+  { name: "계단 기지", alienHp: 64, birds: ["yellow", "red", "blue", "black"],
     blocks: [
       [600,482,70,36,"stone"],[680,482,70,36,"stone"],[760,482,70,36,"stone"],[840,482,70,36,"stone"],
       [680,446,70,36,"wood"],[760,446,36,36,"tnt"],[840,446,70,36,"stone"],
@@ -125,7 +126,7 @@ const LEVELS = [
       [840,374,70,36,"wood"],
     ],
     pigs: [[540,482,18],[600,449,15],[690,413,15],[840,341,15],[920,482,18]] },
-  { name: "얼음 결정 돔", alienHp: 88, birds: ["blue", "yellow", "black"],
+  { name: "얼음 결정 돔", alienHp: 64, birds: ["blue", "yellow", "red", "black"],
     blocks: [
       [610,462,18,76,"glass"],[675,462,18,76,"glass"],[642,417,115,14,"stone"],
       [618,387,16,46,"glass"],[666,387,16,46,"glass"],[642,358,95,12,"glass"],
@@ -133,7 +134,7 @@ const LEVELS = [
       [810,374,44,44,"tnt"],[810,346,95,12,"glass"],
     ],
     pigs: [[642,481,19],[642,337,15],[720,482,18],[810,480,20],[810,325,15]] },
-  { name: "사령관의 다리", alienHp: 95, birds: ["yellow", "black", "blue"],
+  { name: "사령관의 다리", alienHp: 69, birds: ["yellow", "red", "black", "blue"],
     blocks: [
       [580,455,22,90,"stone"],[880,455,22,90,"stone"],[730,403,340,14,"stone"],
       [660,470,16,60,"glass"],[800,470,16,60,"glass"],
@@ -141,7 +142,7 @@ const LEVELS = [
       [702,317,16,46,"stone"],[758,317,16,46,"stone"],[730,288,100,12,"stone"],
     ],
     pigs: [[705,482,18],[760,482,18],[730,381,15],[730,267,15],[622,482,17],[925,482,18]] },
-  { name: "외계 사령부", alienHp: 85, birds: ["yellow", "blue", "yellow", "black"],
+  { name: "외계 사령부", alienHp: 62, birds: ["yellow", "blue", "yellow", "red", "black"],
     blocks: [
       [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
       [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"stone"],
@@ -216,9 +217,10 @@ const TAUNT_PHRASES = ["히히!", "빗나갔다!", "그걸로 되겠어?", "아�
    신규 키 "slingshot-siege-progress-v1"에 통합 저장한다. 기존 키도 함께 갱신해
    옛 버전으로 돌아가도 최고 점수가 유지된다. */
 const PROGRESS_KEY = "slingshot-siege-progress-v1";
+const DEFAULT_VOLUME = 0.5; /* 저장된 볼륨이 없을 때의 기본값 50% */
 const LEGACY_BEST_KEY = "slingshot-siege-best";
 function loadProgress() {
-  const empty = { levels: {}, bestTotal: 0, soundOn: true, volume: 1 };
+  const empty = { levels: {}, bestTotal: 0, soundOn: true, volume: DEFAULT_VOLUME };
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (raw) {
@@ -226,7 +228,7 @@ function loadProgress() {
       const vol = Number(data.volume);
       return { levels: data.levels || {}, bestTotal: Number(data.bestTotal) || 0,
                soundOn: data.soundOn !== false,
-               volume: Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 1 };
+               volume: Number.isFinite(vol) && data.volume != null ? Math.min(1, Math.max(0, vol)) : DEFAULT_VOLUME };
     }
     const legacy = Number(localStorage.getItem(LEGACY_BEST_KEY)) || 0;
     if (legacy) empty.bestTotal = legacy;
@@ -236,8 +238,8 @@ function loadProgress() {
 let progress = loadProgress();
 let bestScore = progress.bestTotal;
 let soundOn = progress.soundOn;
-let volume = progress.volume; /* 0~1, 기본 1 = 마스터 게인 2.6 (현재 크기) */
-let lastAudibleVolume = volume > 0 ? volume : 1;
+let volume = progress.volume; /* 0~1, 기본 0.5(50%). 저장값이 있으면 그 값을 유지 */
+let lastAudibleVolume = volume > 0 ? volume : DEFAULT_VOLUME;
 function saveProgress() {
   progress.bestTotal = Math.max(progress.bestTotal, bestScore);
   progress.soundOn = soundOn;
@@ -480,7 +482,7 @@ document.addEventListener("visibilitychange", () => {
 let engine = null, world = null;
 let pendingExplosions = []; /* {x,y,radius,dmg,delay} 스텝 단위 지연(솔버 검증 가능하게 setTimeout 대신) */
 let pendingAbility = null;  /* {delay} 자동 능력 발동 예약(솔버/테스트용) */
-let flySteps = 0, settleCount = 0;
+let flySteps = 0, settleCount = 0, quietSteps = 0;
 const DENSITY = { glass: 0.0011, wood: 0.0018, stone: 0.003, tnt: 0.0015 };
 const FRICTION = { glass: 0.35, wood: 0.75, stone: 0.9, tnt: 0.6 };
 function syncEntity(e) {
@@ -531,7 +533,7 @@ function loadLevel(idx) {
   });
   Matter.Events.on(engine, "collisionStart", onCollisions);
   projectiles = []; particles = []; floaters = []; rings = []; taunt = null;
-  pendingExplosions = []; pendingAbility = null; flySteps = 0; settleCount = 0;
+  pendingExplosions = []; pendingAbility = null; flySteps = 0; settleCount = 0; quietSteps = 0;
   flying = null; aiming = null; state = "aim"; settleTimer = 0;
   document.getElementById("overlay").classList.add("hidden");
   camX = 0;
@@ -632,7 +634,7 @@ function damageBlock(b, dmg) {
     beep(180, 0.18, "square", 0.28, -80); sfxImpact(1.4);
     const bx = b.x, by = b.y;
     removeBody(b);
-    if (b.m === "tnt") pendingExplosions.push({ x: bx, y: by, radius: 100, dmg: 125, delay: 4 });
+    if (b.m === "tnt") pendingExplosions.push({ x: bx, y: by, radius: 104, dmg: 125, delay: 4 });
   }
 }
 function damagePig(pig, dmg) {
@@ -666,7 +668,7 @@ function makeProjectile(type, x, y, vx, vy) {
 function launch(dx, dy) {
   const type = queue.shift();
   const p = makeProjectile(type, SLING.x, SLING.y, dx, dy);
-  flying = p; state = "fly"; settleTimer = 0; flySteps = 0; settleCount = 0;
+  flying = p; state = "fly"; settleTimer = 0; flySteps = 0; settleCount = 0; quietSteps = 0;
   sfxLaunch();
   updateHud();
   return p;
@@ -731,7 +733,7 @@ function handleHit(self, other, rel) {
       if (ent.type === "black" && !ent.abilityUsed && rel > 3.2) {
         ent.abilityUsed = true;
         syncEntity(ent);
-        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
         killProjectile(ent);
       }
     } else if (oKind === "alien") {
@@ -740,13 +742,13 @@ function handleHit(self, other, rel) {
       if (ent.type === "black" && !ent.abilityUsed) {
         ent.abilityUsed = true;
         syncEntity(ent);
-        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
         killProjectile(ent);
       }
     } else if (other.label === "ground" && ent.type === "black" && !ent.abilityUsed && rel > 6.5) {
       ent.abilityUsed = true;
       syncEntity(ent);
-      pendingExplosions.push({ x: ent.x, y: ent.y, radius: 104, dmg: 138, delay: 1 });
+      pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
       killProjectile(ent);
     }
   } else if (kind === "alien") {
@@ -794,10 +796,14 @@ function step() {
     p.trail.push({ x: p.x, y: p.y });
     if (p.trail.length > 43) p.trail.shift();
     const speed = Math.hypot(p.vx, p.vy);
-    if ((speed < 1.1 * VEL_SCALE && p.y > GROUND - p.r - 26) || p.age > 60 * 16) p.rest++;
+    /* 정지 판정은 위치와 무관하게 속도만 본다. 예전에는 지면 근처에서만
+       셌기 때문에 구조물 위에 얹힌 우주선이 16초 수명 제한까지 남아
+       다음 발사로 넘어가지 못했다. 정점 부근의 순간 저속은 지속 시간
+       (40스텝)으로 걸러진다. */
+    if (p.age > 30 && speed < 1.35 * VEL_SCALE) p.rest++;
     else if (p.rest < 900) p.rest = 0;
     if (p.x > W + 90 || p.x < -90 || p.y > H + 90) killProjectile(p);
-    else if (p.rest > 55) killProjectile(p);
+    else if (p.rest > 40 || p.age > 60 * 9) killProjectile(p); /* 수명 상한 9초 */
   }
   projectiles = projectiles.filter(p => !p.dead);
   if (flying && flying.dead) flying = projectiles[0] || null;
@@ -817,10 +823,14 @@ function step() {
   if (state === "fly") {
     flySteps++;
     const quiet = projectiles.length === 0 && pendingExplosions.length === 0;
+    quietSteps = quiet ? quietSteps + 1 : 0;
     if (quiet && worldSettled()) { if (++settleCount > 38) endTurn(); }
     else if (quiet && maxWorldSpeed() < 1.35 * VEL_SCALE) { if (++settleCount > 110) endTurn(); }
     else settleCount = 0;
-    if (flySteps > 60 * 20) { /* 안전장치: 20초 넘으면 턴 종료 */
+    /* 블록이 미세하게 떨려 정지 판정이 안 걸려도, 발사체가 사라진 뒤
+       4초가 지나면 턴을 끝낸다(붕괴 연출 시간은 충분히 확보). */
+    if (state === "fly" && quietSteps > 60 * 4) endTurn();
+    if (state === "fly" && flySteps > 60 * 10) { /* 안전장치: 발사 후 10초 넘으면 무조건 턴 종료 */
       for (const p of [...projectiles]) killProjectile(p);
       projectiles = [];
       endTurn();
@@ -1320,7 +1330,7 @@ function draw() {
          난이도 절충: 레벨 1~3은 목적지까지 전부, 이후 레벨은 점점 짧게만 보여줘
          착지 지점은 감으로 잡아야 한다(완전히 없애지는 않음). */
       const r = BIRDS[current].r;
-      const previewFrac = [1, 1, 1, 0.78, 0.72, 0.66, 0.6, 0.55, 0.5, 0.45][levelIdx] ?? 0.5;
+      const previewFrac = 1; /* 전 레벨 목적지까지 표시(조준 부담 완화) */
       let px = SLING.x, py = SLING.y, vx = (SLING.x - bx) * LAUNCH, vy = (SLING.y - by) * LAUNCH;
       const pts = [];
       let endX = null, endY = null;
@@ -1608,7 +1618,7 @@ function toggleSound() {
     musicWanted = false; stopMusic();
   } else {
     soundOn = true;
-    if (volume <= 0) volume = lastAudibleVolume || 1; /* 음소거 상태에서 켜면 이전 볼륨 복원 */
+    if (volume <= 0) volume = lastAudibleVolume || DEFAULT_VOLUME; /* 음소거 상태에서 켜면 이전 볼륨 복원 */
     saveProgress();
     applyVolume();
     refreshSoundButtons();
