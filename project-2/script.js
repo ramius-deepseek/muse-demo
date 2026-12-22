@@ -483,6 +483,8 @@ let engine = null, world = null;
 let pendingExplosions = []; /* {x,y,radius,dmg,delay} 스텝 단위 지연(솔버 검증 가능하게 setTimeout 대신) */
 let pendingAbility = null;  /* {delay} 자동 능력 발동 예약(솔버/테스트용) */
 let flySteps = 0, settleCount = 0, quietSteps = 0;
+/* 충돌 카테고리: 오른쪽 벽은 외계인·블록만 막고 발사체는 통과시킨다 */
+const CAT_WALL = 0x0002, CAT_ALIEN = 0x0004, CAT_BLOCK = 0x0008, CAT_CRAFT = 0x0010;
 const DENSITY = { glass: 0.0011, wood: 0.0018, stone: 0.003, tnt: 0.0015 };
 const FRICTION = { glass: 0.35, wood: 0.75, stone: 0.9, tnt: 0.6 };
 function syncEntity(e) {
@@ -508,10 +510,20 @@ function loadLevel(idx) {
   const ground = Matter.Bodies.rectangle(W / 2, GROUND + 40, W + 900, 80,
     { isStatic: true, friction: 0.95, restitution: 0, label: "ground" });
   Matter.Composite.add(world, ground);
+  /* 오른쪽 경계의 보이지 않는 벽: 고정 화면에서 장애물이 쓰러지며 외계인·블록이
+     화면 밖으로 밀려 나가지 않게, 안쪽 면을 화면 오른쪽 끝(x=W)에 맞춘다.
+     외계인 중심은 반지름만큼 안쪽에서 멈춰 온전히 보이고, 반발·마찰이 없어
+     튕겨 나오거나 벽에 걸려 매달리지 않는다. 발사체는 벽을 통과한다
+     (충돌 필터에서 벽 카테고리 제외) — 조준·궤적에 영향을 주지 않기 위해서다. */
+  const rightWall = Matter.Bodies.rectangle(W + 30, GROUND - 750, 60, 1500,
+    { isStatic: true, friction: 0, frictionStatic: 0, restitution: 0, label: "wall",
+      collisionFilter: { category: CAT_WALL, mask: CAT_ALIEN | CAT_BLOCK } });
+  Matter.Composite.add(world, rightWall);
   blocks = lv.blocks.map(([x, y, w, h, m]) => {
     const body = Matter.Bodies.rectangle(x, y, w, h, {
       density: DENSITY[m], friction: FRICTION[m], frictionStatic: 1.4, frictionAir: 0.012,
       restitution: 0.04, chamfer: { radius: Math.min(2.5, w / 5, h / 5) }, label: "block",
+      collisionFilter: { category: CAT_BLOCK },
     });
     const ent = { x, y, w, h, m, hp: MATERIALS[m].hp, maxHp: MATERIALS[m].hp,
                   vx: 0, vy: 0, angle: 0, av: 0, dead: false, body, lastDmgStep: -99 };
@@ -522,11 +534,12 @@ function loadLevel(idx) {
   pigs = lv.pigs.map(([x, y, r]) => {
     const body = Matter.Bodies.circle(x, y, r, {
       density: 0.0013, friction: 0.85, frictionStatic: 1.2, frictionAir: 0.03, restitution: 0.18, label: "alien",
+      collisionFilter: { category: CAT_ALIEN },
     });
     Matter.Body.setInertia(body, Infinity); /* 굴러가지 않게: 항상 똑바로 서 있는 외계인 */
     const ent = { x, y, r, hp: lv.alienHp || 40, maxHp: lv.alienHp || 40,
                   vx: 0, vy: 0, angle: 0, av: 0, dead: false, body,
-                  blink: Math.random() * 200, hop: 0, lastDmgStep: -99 };
+                  blink: Math.random() * 200, hop: 0, lastDmgStep: -99, outsideSteps: 0 };
     body.plugin.ent = ent; body.plugin.kind = "alien";
     Matter.Composite.add(world, body);
     return ent;
@@ -650,12 +663,51 @@ function damagePig(pig, dmg) {
   }
 }
 
+/* ---------- 화면 밖 이탈 처리 (안전장치) ----------
+   오른쪽 벽이 외계인·블록을 화면 안에 붙잡아 두는 게 기본이지만, 폭발로
+   강하게 날아가 벽을 뚫거나 왼쪽·위쪽으로 완전히 벗어나는 예외에서는
+   "우주 밖으로 날려보낸 것"으로 처치 처리한다. 경계에 반쯤 걸친 채
+   (중심이 화면 밖) 75스텝(약 1.25초) 이상 머물러도 같은 규칙을 적용한다.
+   블록이 화면 밖으로 나가면 점수 없이 조용히 제거해 물리 연산 낭비와
+   턴 정지 판정 방해를 막는다. */
+function defeatAlienOutOfBounds(pig) {
+  pig.dead = true;
+  const ex = Math.min(W - 42, Math.max(42, pig.x));
+  const ey = Math.min(H - 42, Math.max(42, pig.y));
+  floaters.push({ x: ex, y: ey - 26, text: "우주 밖으로!", life: 64 });
+  addScore(PIG_SCORE, ex, ey - 6);
+  burst(ex, ey, "#ffe082", 22, 4.2);
+  burst(ex, ey, "#b388ff", 14, 3.2);
+  beep(700, 0.3, "sine", 0.4, 500);
+  removeBody(pig);
+}
+function cleanupOutOfBounds() {
+  for (const pig of pigs) {
+    if (pig.dead) continue;
+    const fullyOut = pig.x - pig.r > W || pig.x + pig.r < 0 ||
+                     pig.y - pig.r > H || pig.y + pig.r < -180;
+    pig.outsideSteps = (pig.x > W || pig.x < 0) ? (pig.outsideSteps || 0) + 1 : 0;
+    if (fullyOut || pig.outsideSteps >= 75) defeatAlienOutOfBounds(pig);
+  }
+  for (const b of blocks) {
+    if (b.dead) continue;
+    const rad = Math.hypot(b.w, b.h) / 2;
+    if (b.x - rad > W + 10 || b.x + rad < -10 || b.y - rad > H + 10 || b.y + rad < -260) {
+      b.dead = true; /* 점수·폭발 없이 제거 (반물질 폭탄도 마찬가지) */
+      removeBody(b);
+    }
+  }
+  /* 조준 단계에서 마지막 외계인이 이탈 처치되면 바로 클리어 반영 */
+  if (state === "aim" && pigs.length && pigs.every(p => p.dead)) win();
+}
+
 /* ---------- 발사 ---------- */
 function makeProjectile(type, x, y, vx, vy) {
   const spec = BIRDS[type];
   const body = Matter.Bodies.circle(x, y, spec.r, {
     density: 0.0045, friction: 0.35, frictionStatic: 0.5,
     frictionAir: 0, restitution: 0.28, label: "craft",
+    collisionFilter: { category: CAT_CRAFT, mask: 0xFFFF & ~CAT_WALL }, /* 오른쪽 벽 통과 */
   });
   Matter.Body.setVelocity(body, { x: vx, y: vy });
   Matter.Body.setAngularVelocity(body, 0.06);
@@ -788,6 +840,7 @@ function step() {
 
   if (engine && screen === "game") Matter.Engine.update(engine, 1000 / 60);
   syncAll();
+  cleanupOutOfBounds(); /* 벽을 뚫고 나간 외계인 처치 + 화면 밖 블록 제거 */
 
   /* 발사체 수명: 느려지거나 화면을 벗어나면 정리 */
   for (const p of projectiles) {
@@ -1699,7 +1752,7 @@ function restoreState(json) {
     Matter.Body.setAngularVelocity(ent.body, saved.av);
   };
   blocks.forEach((b, i) => apply(b, st.blocks[i]));
-  pigs.forEach((pg, i) => apply(pg, st.pigs[i]));
+  pigs.forEach((pg, i) => { apply(pg, st.pigs[i]); pg.outsideSteps = 0; });
   queue = [...st.queue]; score = st.score; levelStartScore = st.levelStartScore;
   state = "aim"; flying = null; projectiles = [];
   syncAll(); updateHud();
