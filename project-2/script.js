@@ -1,7 +1,7 @@
 "use strict";
 /* 우주 탐사대 대작전 (Star Expedition) — 2단계: Matter.js 물리 엔진 + 난이도 상향
    메인 메뉴·레벨 선택·플레이 방법·일시정지, 레벨별 별점/최고 점수 저장(localStorage),
-   10개 레벨, 탐사 장비 4종 특수 능력, 파괴 가능한 외계 기지, 반물질 폭발, 파티클, 효과음(WebAudio) */
+   20개 레벨, 탐사 장비 4종 특수 능력, 파괴 가능한 외계 기지, 반물질 폭발, 파티클, 효과음(WebAudio) */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 /* 고해상도 렌더링: 캔버스 내부 해상도를 표시 크기 x 기기 픽셀 비율(DPR)로 올려
@@ -11,9 +11,9 @@ let RENDER_SCALE = 2;
 function fitCanvas() {
   try {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3); /* 고해상도 폰에서도 선명하게 */
     const scale = rect.width > 0 ? (rect.width / W) * dpr : 2;
-    RENDER_SCALE = Math.max(1, Math.min(3, scale));
+    RENDER_SCALE = Math.max(1, Math.min(3.5, scale)); /* 과도한 캔버스 크기(성능) 방지 상한 */
     const pw = Math.round(W * RENDER_SCALE), ph = Math.round(H * RENDER_SCALE);
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
   } catch (e) { /* 크기 측정 불가 환경에서는 기본 2배 유지 */ }
@@ -153,6 +153,111 @@ const LEVELS = [
       [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"stone"],
     ],
     pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15],[855,306,15],[730,243,15]] },
+  /* ---------- 11~20레벨 확장 (2026-12-22) ----------
+     11~15: 구조는 복잡하게, 장비는 넉넉하게(5~6개). 새 요소는 하나씩 도입한다.
+       - 보호막 외계인: pigs 항목 4번째 값 1 = 보호막 체력 35가 먼저 깎인다.
+       - 레벨별 중력: gravity 배율(궤적 미리보기·Matter 중력에 동일 적용).
+     16~20: 도전 구간. 장비 4~5개로 빠듯하지만, 솔버 기준 1개 이상 남기고
+     클리어 가능하게 여유를 둔다(사람이 실제로 깰 수 있어야 한다). */
+  { name: "보호막 전초기지", alienHp: 55, birds: ["red", "blue", "yellow", "red", "black"],
+    blocks: [
+      [620,470,16,60,"glass"],[680,470,16,60,"glass"],[650,433,110,14,"wood"],
+      [625,403,16,46,"glass"],[675,403,16,46,"glass"],[650,374,95,12,"wood"],
+      [800,462,18,76,"wood"],[860,462,18,76,"wood"],[830,417,110,14,"stone"],
+      [830,388,44,44,"tnt"],[830,360,90,12,"wood"],
+      [745,482,36,36,"stone"],
+    ],
+    pigs: [[650,481,19],[650,352,15,1],[830,480,20],[830,338,15],[745,449,15]] },
+  { name: "저중력 관측소", alienHp: 52, gravity: 0.78, birds: ["blue", "yellow", "red", "blue", "black"],
+    blocks: [
+      [558,450,18,100,"wood"],[622,450,18,100,"wood"],[590,393,110,14,"glass"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [698,450,18,100,"wood"],[762,450,18,100,"wood"],[730,393,110,14,"wood"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"stone"],[730,328,95,12,"glass"],
+      [838,450,18,100,"wood"],[902,450,18,100,"wood"],[870,393,110,14,"glass"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"tnt"],[870,328,95,12,"wood"],
+    ],
+    pigs: [[590,482,18],[730,482,18],[870,482,18],[575,306,15],[715,306,15],[855,306,15]] },
+  { name: "쌍둥이 돔 요새", alienHp: 58, birds: ["blue", "yellow", "blue", "red", "black"],
+    blocks: [
+      [585,462,18,76,"glass"],[660,462,18,76,"glass"],[622,417,120,14,"stone"],
+      [598,387,16,46,"glass"],[646,387,16,46,"glass"],[622,358,100,12,"glass"],
+      [622,329,36,36,"tnt"],
+      [780,455,20,90,"glass"],[865,455,20,90,"glass"],[822,403,130,14,"stone"],
+      [822,374,44,44,"tnt"],[822,346,100,12,"glass"],
+      [720,482,36,36,"wood"],
+    ],
+    pigs: [[622,481,19],[622,300,15,1],[720,449,15],[822,480,20],[822,324,15],[915,482,17]] },
+  { name: "고중력 채굴장", alienHp: 60, gravity: 1.18, birds: ["yellow", "red", "yellow", "blue", "red", "black"],
+    blocks: [
+      [565,455,18,90,"stone"],[625,455,18,90,"stone"],[595,403,110,14,"wood"],
+      [595,374,44,44,"tnt"],[595,346,100,12,"wood"],
+      [715,462,18,76,"stone"],[775,462,18,76,"wood"],[745,417,110,14,"stone"],
+      [720,387,16,46,"glass"],[770,387,16,46,"glass"],[745,358,95,12,"wood"],
+      [855,455,18,90,"stone"],[915,455,18,90,"stone"],[885,403,110,14,"stone"],[885,374,44,44,"tnt"],
+    ],
+    pigs: [[595,480,19],[595,324,15],[745,481,19],[745,336,15,1],[885,480,19],[670,482,17]] },
+  { name: "피라미드 요새", alienHp: 62, birds: ["blue", "yellow", "red", "yellow", "black"],
+    blocks: [
+      [610,482,70,36,"stone"],[690,482,70,36,"stone"],[770,482,70,36,"stone"],[850,482,70,36,"stone"],
+      [650,446,70,36,"wood"],[730,446,36,36,"tnt"],[810,446,70,36,"wood"],
+      [690,410,70,36,"stone"],[770,410,70,36,"stone"],
+      [730,374,70,36,"wood"],
+      [730,338,70,36,"glass"],
+    ],
+    pigs: [[480,482,17],[540,482,18],[620,413,15,1],[840,413,15],[730,305,15,1],[920,482,18]] },
+  { name: "반물질 연쇄망", alienHp: 68, birds: ["yellow", "blue", "red", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"tnt"],[870,328,95,12,"wood"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15],[715,306,15,1],[855,306,15]] },
+  { name: "보호막 사령탑", alienHp: 66, gravity: 0.85, birds: ["blue", "yellow", "red", "black", "yellow"],
+    blocks: [
+      [560,462,18,76,"wood"],[620,462,18,76,"wood"],[590,417,110,14,"stone"],
+      [590,388,44,44,"tnt"],[590,360,90,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"stone"],[730,328,95,12,"stone"],
+      [730,296,16,52,"stone"],[730,264,95,12,"wood"],
+      [845,462,18,76,"wood"],[905,462,18,76,"wood"],[875,417,110,14,"stone"],
+      [875,388,44,44,"stone"],[875,360,90,12,"wood"],
+    ],
+    pigs: [[590,481,19],[590,338,15,1],[730,482,18],[730,242,15,1],[875,481,19],[875,338,15,1],[660,483,17]] },
+  { name: "쌍둥이 다리", alienHp: 68, gravity: 1.12, birds: ["yellow", "red", "blue", "black", "yellow"],
+    blocks: [
+      [575,455,22,90,"stone"],[730,455,22,90,"stone"],[652,403,210,14,"stone"],
+      [652,374,44,44,"tnt"],[652,346,170,12,"wood"],
+      [800,455,22,90,"stone"],[925,455,22,90,"stone"],[862,403,180,14,"stone"],
+      [862,374,44,44,"stone"],[862,346,150,12,"wood"],
+      [625,317,16,46,"stone"],[680,317,16,46,"stone"],[652,288,100,12,"stone"],
+      [765,482,36,36,"wood"],
+    ],
+    pigs: [[620,482,18],[690,482,18],[652,266,15,1],[765,449,15],[835,482,18],[895,482,18],[862,324,15,1],[540,482,17]] },
+  { name: "얼음 결정 미궁", alienHp: 74, birds: ["blue", "blue", "yellow", "black"],
+    blocks: [
+      [555,462,18,76,"glass"],[625,462,18,76,"glass"],[590,417,120,14,"glass"],
+      [565,387,16,46,"glass"],[615,387,16,46,"glass"],[590,358,100,12,"stone"],[590,329,36,36,"tnt"],
+      [695,455,20,90,"glass"],[770,455,20,90,"glass"],[732,403,125,14,"stone"],
+      [732,374,44,44,"tnt"],[732,346,100,12,"glass"],
+      [835,462,18,76,"glass"],[905,462,18,76,"glass"],[870,417,120,14,"glass"],
+      [845,387,16,46,"glass"],[895,387,16,46,"glass"],[870,358,100,12,"stone"],
+    ],
+    pigs: [[590,481,19],[590,300,15,1],[660,483,17],[732,480,20],[732,324,15],[870,481,19],[870,336,15,1],[925,482,17]] },
+  { name: "최종 사령부", alienHp: 72, gravity: 0.92, birds: ["yellow", "blue", "red", "yellow", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"stone"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"stone"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [730,296,16,52,"stone"],[730,264,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"stone"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"stone"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[800,483,17],[870,482,18],[575,306,15,1],[730,242,15,1],[855,306,15,1],[925,482,17]] },
 ];
 
 /* 레벨마다 다른 행성 배경 테마 (레벨 순서와 1:1 대응).
@@ -199,8 +304,57 @@ const THEMES = [
     stars: 80, planet: { x: 866, y: 80, r: 46, colors: ["#ffccbc", "#d84315", "#4e0e0e"], ring: "rgba(255,138,101,.65)" },
     moon: { x: 90, y: 64, r: 18, color: "#e6cfc4" }, mountain: "rgba(52,14,24,.92)",
     ground: "#47262b", groundTop: "#6b3a3a", crater: "rgba(255,87,34,.35)" },
+  { name: "민트 행성", sky: ["#02150f", "#06382a", "#0b5c46"], nebula: ["rgba(0,255,190,.14)", "rgba(0,200,160,.16)", "rgba(120,255,220,.08)"],
+    stars: 95, planet: { x: 858, y: 80, r: 36, colors: ["#d9fff2", "#2ee6a8", "#047857"], ring: "rgba(167,243,208,.7)" },
+    moon: { x: 88, y: 64, r: 19, color: "#d7f5e8" }, mountain: "rgba(6,48,38,.9)",
+    ground: "#28584a", groundTop: "#3f7d68", crater: "rgba(4,34,28,.5)" },
+  { name: "자수정 행성", sky: ["#0d0221", "#26084d", "#3d1470"], nebula: ["rgba(167,139,250,.22)", "rgba(124,58,237,.18)", "rgba(217,70,239,.10)"],
+    stars: 170, planet: { x: 124, y: 82, r: 34, colors: ["#ede9fe", "#a78bfa", "#5b21b6"], ring: "rgba(221,214,254,.75)" },
+    moon: { x: 876, y: 60, r: 16, color: "#e9e4fb" }, mountain: "rgba(38,14,76,.92)",
+    ground: "#3a2a63", groundTop: "#57418c", crater: "rgba(22,8,48,.5)" },
+  { name: "산호 행성", sky: ["#170510", "#3a0d24", "#5c1a35"], nebula: ["rgba(251,113,133,.20)", "rgba(244,114,182,.14)", "rgba(251,146,60,.08)"],
+    stars: 85, planet: { x: 864, y: 88, r: 42, colors: ["#ffe4e6", "#fb7185", "#9f1239"], ring: null },
+    moon: { x: 92, y: 66, r: 20, color: "#fbe3e8" }, mountain: "rgba(66,20,42,.9)",
+    ground: "#5c3548", groundTop: "#7d4f63", crater: "rgba(42,14,28,.5)" },
+  { name: "청동 행성", sky: ["#140b03", "#2e1c08", "#4a2f12"], nebula: ["rgba(217,119,6,.16)", "rgba(180,83,9,.14)", "rgba(252,211,77,.08)"],
+    stars: 65, planet: { x: 118, y: 86, r: 38, colors: ["#fef3c7", "#d97706", "#78350f"], ring: "rgba(253,230,138,.6)" },
+    moon: { x: 880, y: 62, r: 17, color: "#f3e2c2" }, mountain: "rgba(62,40,18,.92)",
+    ground: "#5a4630", groundTop: "#7a6244", crater: "rgba(40,26,12,.5)" },
+  { name: "백야 행성", sky: ["#0a1428", "#1d3358", "#35507e"], nebula: ["rgba(147,197,253,.18)", "rgba(191,219,254,.12)", "rgba(125,211,252,.10)"],
+    stars: 45, planet: { x: 852, y: 78, r: 40, colors: ["#eff6ff", "#93c5fd", "#1d4ed8"], ring: "rgba(219,234,254,.8)" },
+    moon: { x: 86, y: 58, r: 22, color: "#f1f5f9" }, mountain: "rgba(30,48,82,.88)",
+    ground: "#46587a", groundTop: "#8fa8c8", crater: "rgba(20,34,58,.5)" },
+  { name: "오로라 행성", sky: ["#020d18", "#06283a", "#0a4250"], nebula: ["rgba(52,255,190,.20)", "rgba(45,212,191,.16)", "rgba(167,139,250,.14)"],
+    stars: 150, planet: { x: 866, y: 74, r: 34, colors: ["#ccfbf1", "#2dd4bf", "#115e59"], ring: "rgba(153,246,228,.7)" },
+    moon: { x: 90, y: 70, r: 18, color: "#d9f2ec" }, mountain: "rgba(8,48,58,.9)",
+    ground: "#2c4f56", groundTop: "#437078", crater: "rgba(6,32,38,.5)" },
+  { name: "석류 행성", sky: ["#16030d", "#33071f", "#52102f"], nebula: ["rgba(225,29,72,.20)", "rgba(190,24,93,.16)", "rgba(249,115,22,.08)"],
+    stars: 105, planet: { x: 122, y: 80, r: 40, colors: ["#ffe4e6", "#e11d48", "#500724"], ring: "rgba(253,164,175,.65)" },
+    moon: { x: 874, y: 64, r: 17, color: "#f7dde4" }, mountain: "rgba(62,14,36,.92)",
+    ground: "#52263c", groundTop: "#71425a", crater: "rgba(38,10,24,.5)" },
+  { name: "안개 행성", sky: ["#0b1018", "#1c2836", "#2e4054"], nebula: ["rgba(148,163,184,.16)", "rgba(100,116,139,.14)", "rgba(186,230,253,.08)"],
+    stars: 50, planet: { x: 858, y: 84, r: 44, colors: ["#f1f5f9", "#94a3b8", "#334155"], ring: null },
+    moon: { x: 94, y: 62, r: 21, color: "#e8edf2" }, mountain: "rgba(34,48,64,.9)",
+    ground: "#3e4c5e", groundTop: "#5c6e82", crater: "rgba(22,32,44,.5)" },
+  { name: "코발트 행성", sky: ["#02061c", "#071743", "#0d2a6e"], nebula: ["rgba(59,130,246,.22)", "rgba(37,99,235,.16)", "rgba(34,211,238,.10)"],
+    stars: 140, planet: { x: 862, y: 76, r: 38, colors: ["#dbeafe", "#3b82f6", "#172554"], ring: "rgba(147,197,253,.75)" },
+    moon: { x: 84, y: 66, r: 19, color: "#dbe7f7" }, mountain: "rgba(10,28,72,.92)",
+    ground: "#2c3f6e", groundTop: "#42598f", crater: "rgba(8,18,48,.5)" },
+  { name: "일식 행성", sky: ["#050308", "#170a1e", "#2c1230"], nebula: ["rgba(249,115,22,.16)", "rgba(147,51,234,.18)", "rgba(239,68,68,.10)"],
+    stars: 180, planet: { x: 860, y: 82, r: 48, colors: ["#fde68a", "#f97316", "#431407"], ring: "rgba(253,186,116,.8)" },
+    moon: { x: 88, y: 60, r: 24, color: "#e7ddda" }, mountain: "rgba(34,16,42,.94)",
+    ground: "#42304a", groundTop: "#5e4668", crater: "rgba(255,120,50,.28)" },
 ];
 function currentTheme() { return THEMES[levelIdx % THEMES.length]; }
+/* 레벨별 중력 배율: 11레벨부터 등장. Matter 중력과 궤적 미리보기가 같은 값을 쓴다. */
+function levelGravity(idx = levelIdx) {
+  const g = LEVELS[idx] && LEVELS[idx].gravity;
+  return g > 0 ? g : 1;
+}
+function gravityLabel(idx = levelIdx) {
+  const g = levelGravity(idx);
+  return g < 0.95 ? " · 🌙 저중력" : g > 1.05 ? " · 🪐 고중력" : "";
+}
 
 let levelIdx = 0, score = 0, levelStartScore = 0, queue = [], blocks = [], pigs = [],
     projectiles = [], particles = [], floaters = [],
@@ -286,6 +440,11 @@ function starsForScore(idx, levelScore) {
 for (let i = 0; i < 160; i++)
   starField.push({ x: Math.random() * W, y: Math.random() * (GROUND - 60),
                    r: 0.6 + Math.random() * 1.7, phase: Math.random() * Math.PI * 2 });
+/* 지면 질감: 작은 돌·모래 점(고정 배치, 매 프레임 같은 자리) */
+const groundSpeckles = [];
+for (let i = 0; i < 110; i++)
+  groundSpeckles.push({ x: Math.random() * W, y: GROUND + 8 + Math.random() * 30,
+                        r: 0.8 + Math.random() * 1.9, light: Math.random() < 0.5 });
 
 /* ---------- 효과음 (2단계: 휴대폰 스피커에서도 확실히 들리게 대폭 증폭) ----------
    마스터 게인(2.6배) + 컴프레서로 전체를 키우되 찢어지지 않게 눌러 준다.
@@ -366,6 +525,24 @@ const MUSIC_CHORDS = [
   [98.00, 146.83, 293.66, 440.00],  /* Gadd9 */
 ];
 const MUSIC_NOTES = [440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]; /* A 단조 펜타토닉 */
+/* 레벨 구간별 음악 분위기: 1~10 기존 앰비언트, 11~15 밝고 가볍게(빠른 벨),
+   16~20 긴장감 있는 단조 진행(느리고 낮은 벨). 볼륨·토글 연동은 그대로다.
+   구간 전환은 다음 코드/벨 예약 시점에 자동 반영된다. */
+const MUSIC_ZONES = [
+  { chords: MUSIC_CHORDS, notes: MUSIC_NOTES, padDur: 9, bellMin: 1500, bellVar: 2300, bellVol: 0.13 },
+  { chords: [ /* Cmaj9 - Gadd9 - Am9 - Fmaj7 (밝은 탐사 느낌) */
+      [130.81, 196.00, 329.63, 587.33], [98.00, 196.00, 293.66, 440.00],
+      [110.00, 220.00, 329.63, 493.88], [87.31, 174.61, 261.63, 329.63]],
+    notes: [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66],
+    padDur: 7.5, bellMin: 1100, bellVar: 1700, bellVol: 0.12 },
+  { chords: [ /* Dm9 - Bbmaj7 - Gm9 - A7sus (긴장감 있는 도전 구간) */
+      [73.42, 146.83, 220.00, 349.23], [58.27, 116.54, 174.61, 293.66],
+      [98.00, 146.83, 233.08, 349.23], [55.00, 110.00, 164.81, 293.66]],
+    notes: [293.66, 349.23, 440.00, 523.25, 587.33, 698.46],
+    padDur: 10.5, bellMin: 2100, bellVar: 2600, bellVol: 0.11 },
+];
+function musicZoneIndex() { return levelIdx >= 15 ? 2 : levelIdx >= 10 ? 1 : 0; }
+function musicZone() { return MUSIC_ZONES[musicZoneIndex()]; }
 let musicPlaying = false, musicWanted = false, musicChordIdx = 0;
 let musicMaster = null, musicFilter = null, musicEcho = null;
 let padTimer = null, bellTimer = null;
@@ -387,8 +564,9 @@ function buildMusicNodes() {
 }
 function schedulePad() {
   if (!musicPlaying) return;
-  const chord = MUSIC_CHORDS[musicChordIdx++ % MUSIC_CHORDS.length];
-  const t = audioCtx.currentTime, dur = 9; /* 코드 하나 9초, 다음 코드와 겹쳐 크로스페이드 */
+  const zone = musicZone();
+  const chord = zone.chords[musicChordIdx++ % zone.chords.length];
+  const t = audioCtx.currentTime, dur = zone.padDur; /* 다음 코드와 겹쳐 크로스페이드 */
   for (const freq of chord) {
     for (const detune of [-4, 4]) { /* 살짝 어긋난 두 음으로 풍성하게 */
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -417,13 +595,14 @@ function playBell(freq, vol) {
 }
 function scheduleBell() {
   if (!musicPlaying) return;
+  const zone = musicZone();
   if (Math.random() < 0.88) {
-    const idx = Math.floor(Math.pow(Math.random(), 1.4) * MUSIC_NOTES.length);
-    playBell(MUSIC_NOTES[idx], 0.13);
+    const idx = Math.floor(Math.pow(Math.random(), 1.4) * zone.notes.length);
+    playBell(zone.notes[idx], zone.bellVol);
     if (Math.random() < 0.22) /* 가끔 화음으로 한 음 더 */
-      setTimeout(() => { if (musicPlaying) playBell(MUSIC_NOTES[Math.min(idx + 2, MUSIC_NOTES.length - 1)], 0.08); }, 340);
+      setTimeout(() => { if (musicPlaying) playBell(zone.notes[Math.min(idx + 2, zone.notes.length - 1)], zone.bellVol * 0.62); }, 340);
   }
-  bellTimer = setTimeout(scheduleBell, 1500 + Math.random() * 2300);
+  bellTimer = setTimeout(scheduleBell, zone.bellMin + Math.random() * zone.bellVar);
 }
 function startMusic() {
   if (!soundOn || volume <= 0) return; /* 저장된 소리 설정·볼륨 존중 */
@@ -503,7 +682,7 @@ function loadLevel(idx) {
   /* Matter 엔진 중력: TIME_SCALE 0.88일 때 1.25(=가속도 약 0.347px/step², 당시 GRAV와 동일).
      TIME_SCALE을 낮추면 중력도 그 제곱 비율로 낮춰 궤적·사거리를 유지하고 비행만 느려진다. */
   engine = Matter.Engine.create({ enableSleeping: false });
-  engine.gravity.y = 1.25 * (TIME_SCALE / 0.88) * (TIME_SCALE / 0.88);
+  engine.gravity.y = 1.25 * (TIME_SCALE / 0.88) * (TIME_SCALE / 0.88) * (lv.gravity || 1); /* 레벨별 중력 */
   engine.positionIterations = 10;
   engine.velocityIterations = 8;
   world = engine.world;
@@ -531,7 +710,7 @@ function loadLevel(idx) {
     Matter.Composite.add(world, body);
     return ent;
   });
-  pigs = lv.pigs.map(([x, y, r]) => {
+  pigs = lv.pigs.map(([x, y, r, shield]) => { /* shield=1이면 보호막 외계인(11레벨부터) */
     const body = Matter.Bodies.circle(x, y, r, {
       density: 0.0013, friction: 0.85, frictionStatic: 1.2, frictionAir: 0.03, restitution: 0.18, label: "alien",
       collisionFilter: { category: CAT_ALIEN },
@@ -539,7 +718,8 @@ function loadLevel(idx) {
     Matter.Body.setInertia(body, Infinity); /* 굴러가지 않게: 항상 똑바로 서 있는 외계인 */
     const ent = { x, y, r, hp: lv.alienHp || 40, maxHp: lv.alienHp || 40,
                   vx: 0, vy: 0, angle: 0, av: 0, dead: false, body,
-                  blink: Math.random() * 200, hop: 0, lastDmgStep: -99, outsideSteps: 0 };
+                  blink: Math.random() * 200, hop: 0, lastDmgStep: -99, outsideSteps: 0,
+                  shieldHp: shield ? 35 : 0, shieldMax: shield ? 35 : 0, shieldFxStep: -99 };
     body.plugin.ent = ent; body.plugin.kind = "alien";
     Matter.Composite.add(world, body);
     return ent;
@@ -551,7 +731,7 @@ function loadLevel(idx) {
   document.getElementById("overlay").classList.add("hidden");
   camX = 0;
   banner = { text: "레벨 " + (idx + 1) + (lv.name ? " · " + lv.name : ""),
-             sub: "🪐 " + THEMES[idx % THEMES.length].name, life: 110 };
+             sub: "🪐 " + THEMES[idx % THEMES.length].name + gravityLabel(idx), life: 110 };
   updateHud();
 }
 function updateHud() {
@@ -653,6 +833,18 @@ function damageBlock(b, dmg) {
 function damagePig(pig, dmg) {
   if (pig.dead || dmg <= 0) return;
   syncEntity(pig);
+  if (pig.shieldHp > 0) { /* 보호막이 먼저 깎인다. 다 깎이면 그때부터 본체 피해 */
+    const absorbed = Math.min(pig.shieldHp, dmg);
+    pig.shieldHp -= absorbed;
+    dmg -= absorbed;
+    if (physicsStepCount - pig.shieldFxStep > 18) {
+      pig.shieldFxStep = physicsStepCount;
+      floaters.push({ x: pig.x, y: pig.y - pig.r - 18, text: pig.shieldHp > 0 ? "보호막!" : "보호막 파괴!", life: 42 });
+      burst(pig.x, pig.y, "#4dd0e1", 10, 3);
+      beep(1250, 0.14, "sine", 0.22, -500);
+    }
+    if (dmg <= 0) return;
+  }
   pig.hp -= dmg;
   if (pig.hp <= 0) {
     pig.dead = true;
@@ -1168,6 +1360,18 @@ function drawAlien(p) {
     ctx.strokeStyle = "#311b92"; ctx.lineWidth = 2; /* 입 */
     ctx.beginPath(); ctx.arc(0, r * 0.38, r * 0.26, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   }
+  if (p.shieldHp > 0) { /* 보호막: 청록 링 + 회전하는 조각. 남은 양만큼 진하게 */
+    const ratio = p.shieldHp / p.shieldMax;
+    ctx.strokeStyle = `rgba(77,208,225,${0.35 + ratio * 0.55})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(178,255,255,${0.3 + ratio * 0.6})`;
+    ctx.lineWidth = 3.4; ctx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const a0 = now / 700 + i * (Math.PI * 2 / 3);
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.3, a0, a0 + 0.7); ctx.stroke();
+    }
+  }
   if (p.hp < p.maxHp) { /* 다친 표시 */
     ctx.strokeStyle = "rgba(20,0,40,.55)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(r * 0.6, r * 0.7); ctx.stroke();
@@ -1274,6 +1478,7 @@ function drawBlock(b) {
 function draw() {
   syncAll(); /* Matter 강체 좌표·각도를 그리기용으로 동기화 */
   ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   ctx.save();
   /* 폭발 때도 화면이 흔들리지 않게 고정 */
   /* 우주 배경: 레벨마다 다른 행성 테마. 구조물·캐릭터보다 뒤에서 연하게 */
@@ -1287,6 +1492,10 @@ function draw() {
     const neb = ctx.createRadialGradient(nx, ny, 10, nx, ny, nr);
     neb.addColorStop(0, nc); neb.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = neb; ctx.fillRect(nx - nr, ny - nr, nr * 2, nr * 2);
+    /* 성운 중심부 밝은 코어: 질감을 한 겹 더 (하늘은 어둡게 유지) */
+    const core = ctx.createRadialGradient(nx + nr * 0.18, ny - nr * 0.12, 4, nx + nr * 0.18, ny - nr * 0.12, nr * 0.42);
+    core.addColorStop(0, nc); core.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = core; ctx.fillRect(nx - nr * 0.3, ny - nr * 0.6, nr * 0.95, nr * 0.95);
   });
   const now = performance.now();
   /* 별 대부분은 고정 밝기, 소수(27개 중 1개꼴, 화면에 3~6개)만 은은하게 깜빡인다.
@@ -1299,6 +1508,16 @@ function draw() {
       ? 0.5 + 0.5 * Math.abs(Math.sin(now / 1100 + st.phase))
       : 0.8;
     ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+    if (i % 27 === 0) { /* 깜빡이는 별에만 십자 반짝임 */
+      const tw = 0.5 + 0.5 * Math.abs(Math.sin(now / 1100 + st.phase));
+      ctx.globalAlpha = tw * 0.65;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+      const L = 5 + tw * 4;
+      ctx.beginPath();
+      ctx.moveTo(st.x - L, st.y); ctx.lineTo(st.x + L, st.y);
+      ctx.moveTo(st.x, st.y - L); ctx.lineTo(st.x, st.y + L);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
   /* 먼 행성(테마마다 위치·크기·색·고리 유무가 다름) */
@@ -1313,9 +1532,19 @@ function draw() {
   planet.addColorStop(0, pl.colors[0]); planet.addColorStop(0.6, pl.colors[1]); planet.addColorStop(1, pl.colors[2]);
   ctx.fillStyle = planet;
   ctx.beginPath(); ctx.arc(0, 0, pl.r, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); /* 행성 표면 띠: 원 안쪽으로 클립해 질감 추가 */
+  ctx.beginPath(); ctx.arc(0, 0, pl.r, 0, Math.PI * 2); ctx.clip();
   ctx.fillStyle = "rgba(255,255,255,.18)";
   ctx.beginPath(); ctx.ellipse(-pl.r * 0.14, -pl.r * 0.28, pl.r * 0.8, pl.r * 0.19, -0.25, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.ellipse(pl.r * 0.19, pl.r * 0.33, pl.r * 0.71, pl.r * 0.17, -0.25, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,.16)";
+  ctx.beginPath(); ctx.ellipse(0, pl.r * 0.05, pl.r * 1.02, pl.r * 0.13, -0.18, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.10)";
+  ctx.beginPath(); ctx.ellipse(-pl.r * 0.3, pl.r * 0.62, pl.r * 0.66, pl.r * 0.12, -0.2, 0, Math.PI * 2); ctx.fill();
+  const shade = ctx.createLinearGradient(-pl.r, 0, pl.r, 0); /* 오른쪽 그림자 */
+  shade.addColorStop(0.55, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,.38)");
+  ctx.fillStyle = shade; ctx.fillRect(-pl.r, -pl.r, pl.r * 2, pl.r * 2);
+  ctx.restore();
   if (pl.ring) {
     ctx.strokeStyle = pl.ring; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.ellipse(0, pl.r * 0.14, pl.r * 1.48, pl.r * 0.38, -0.28, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
@@ -1345,6 +1574,10 @@ function draw() {
     ctx.beginPath(); ctx.ellipse(cx, cy, cr, cr * 0.28, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = "rgba(230,225,245,.25)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(cx, cy - 1, cr, cr * 0.28, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+  }
+  for (const sp of groundSpeckles) { /* 지면 돌·모래 질감 */
+    ctx.fillStyle = sp.light ? "rgba(255,255,255,.16)" : "rgba(0,0,0,.22)";
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.save(); ctx.translate(-camX, 0);
 
@@ -1388,7 +1621,7 @@ function draw() {
       const pts = [];
       let endX = null, endY = null;
       for (let i = 0; i < 400; i++) {
-        px += vx; py += vy; vy += GRAV;
+        px += vx; py += vy; vy += GRAV * levelGravity(); /* 레벨별 중력과 동일하게 */
         if (py + r > GROUND) { endX = px; endY = GROUND - r; break; }
         if (blocks.some(b => !b.dead && circleRotatedRectHit(px, py, r, b)) ||
             pigs.some(pg => !pg.dead && Math.hypot(px - pg.x, py - pg.y) < r + pg.r)) {
@@ -1736,7 +1969,7 @@ try {
 function serializeState() {
   syncAll();
   const pack = e => ({ x: e.x, y: e.y, angle: e.angle || 0, vx: e.vx || 0, vy: e.vy || 0,
-                       av: e.av || 0, hp: e.hp, dead: e.dead });
+                       av: e.av || 0, hp: e.hp, dead: e.dead, shieldHp: e.shieldHp || 0 });
   return JSON.stringify({ levelIdx, queue: [...queue], score, levelStartScore,
     blocks: blocks.map(pack), pigs: pigs.map(pack) });
 }
@@ -1752,14 +1985,15 @@ function restoreState(json) {
     Matter.Body.setAngularVelocity(ent.body, saved.av);
   };
   blocks.forEach((b, i) => apply(b, st.blocks[i]));
-  pigs.forEach((pg, i) => { apply(pg, st.pigs[i]); pg.outsideSteps = 0; });
+  pigs.forEach((pg, i) => { apply(pg, st.pigs[i]); pg.outsideSteps = 0;
+                            if (st.pigs[i].shieldHp != null) pg.shieldHp = st.pigs[i].shieldHp; });
   queue = [...st.queue]; score = st.score; levelStartScore = st.levelStartScore;
   state = "aim"; flying = null; projectiles = [];
   syncAll(); updateHud();
 }
 if (typeof window !== "undefined") {
   window.SpaceGame = {
-    LEVELS, BIRDS, MATERIALS, LAUNCH, GRAV, SLING,
+    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex,
     startLevel, loadLevel, serializeState, restoreState,
     launchWithAbility(dx, dy, abilityDelay = -1) {
       const p = launch(dx, dy);
@@ -1781,7 +2015,7 @@ if (typeof window !== "undefined") {
     get queue() { return [...queue]; },
     get score() { return score; },
     aliveAliens() { return pigs.filter(pg => !pg.dead).length; },
-    alienHpLeft() { return pigs.reduce((sum, pg) => sum + Math.max(0, pg.hp), 0); },
+    alienHpLeft() { return pigs.reduce((sum, pg) => sum + Math.max(0, pg.hp) + Math.max(0, pg.shieldHp || 0), 0); },
     setScreen(name) { screen = name; },
   };
 }

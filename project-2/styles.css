@@ -23,7 +23,7 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
 .screen.hidden{display:none}
 .panel{background:rgba(22,38,63,.96);border:1px solid #33507e;border-radius:18px;padding:24px 34px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.6);max-height:100%;overflow-y:auto}
 .panel h2{font-size:28px;margin-bottom:6px}
-.widePanel{width:min(760px,100%)}
+.widePanel{width:min(840px,100%)}
 .gameTitle{font-size:44px !important;letter-spacing:1px}
 .gameSub{color:#9fc3ff;font-size:16px;margin-bottom:14px}
 .menuStats{display:flex;gap:22px;justify-content:center;font-size:18px;font-weight:700;color:#ffd54a;margin-bottom:18px}
@@ -31,8 +31,8 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
 .menuButtons{display:flex;flex-direction:column;gap:10px;min-width:min(300px,78vw)}
 .menuButtons button{padding:12px 20px;font-size:17px}
 .backBtn{margin-top:16px;padding:10px 22px}
-#levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-.levelCard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;border-radius:12px;background:#24406b;border:1px solid #3d619c;color:#fff;cursor:pointer;min-height:96px}
+#levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px} /* 20레벨: 5열x4행, 패널 스크롤 */
+.levelCard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;border-radius:12px;background:#24406b;border:1px solid #3d619c;color:#fff;cursor:pointer;min-height:84px}
 .levelCard:hover:not(:disabled){background:#2e5290}
 .levelCard:disabled{opacity:.45;cursor:not-allowed}
 .levelCard .lvNum{font-size:22px;font-weight:800}
@@ -68,7 +68,7 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
   .hud{gap:9px;font-size:13.5px}
   .gameTitle{font-size:32px !important}
   .panel{padding:18px 20px}
-  #levelGrid{grid-template-columns:repeat(3,1fr)}
+  #levelGrid{grid-template-columns:repeat(4,1fr)}
   .card{padding:20px 22px} .card h2{font-size:24px}
   footer{font-size:12px}
 }
@@ -84,7 +84,7 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
   .gameTitle{font-size:30px !important}
   .panel{padding:14px 24px}
   .menuButtons button{padding:8px 18px;font-size:16px}
-  .levelCard{min-height:78px;padding:8px 4px}
+  .levelCard{min-height:64px;padding:6px 4px}.levelCard .lvNum{font-size:18px}.levelCard .lvStars{font-size:13px;min-height:16px}
 }
 
 /* 볼륨 슬라이더: 휴대폰 터치로 잡기 쉽게 높이 44px 영역 확보 */
