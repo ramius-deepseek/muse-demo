@@ -18,8 +18,59 @@ function fitCanvas() {
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
   } catch (e) { /* 크기 측정 불가 환경에서는 기본 2배 유지 */ }
 }
-window.addEventListener("resize", fitCanvas);
-window.addEventListener("orientationchange", fitCanvas);
+/* ---------- 레이아웃: 캔버스 16:9 유지 + 뷰포트 최대 크기 ----------
+   헤더·푸터의 실제 높이를 빼고 남는 공간에 16:9로 가장 크게 맞춘다.
+   가로 화면에서는 CSS가 제목·푸터를 숨기고 HUD를 한 줄로 압축하므로
+   게임 화면이 뷰포트 높이의 대부분을 차지한다. 세로에서는 너비 기준으로 맞춘다. */
+function computeStageSize(availW, availH) {
+  const w = Math.max(0, Math.floor(Math.min(availW, availH * 16 / 9, 1600)));
+  return { w, h: Math.floor(w * 9 / 16) };
+}
+function fitLayout() {
+  try {
+    const mainEl = document.querySelector("main");
+    if (!mainEl || !mainEl.style) { fitCanvas(); return; }
+    const header = document.querySelector("header");
+    const footer = document.querySelector("footer");
+    const vv = window.visualViewport;
+    const viewW = vv && vv.width ? vv.width : window.innerWidth;
+    const viewH = vv && vv.height ? vv.height : window.innerHeight;
+    if (!viewW || !viewH) { fitCanvas(); return; }
+    let padX = 20, padY = 16, gap = 12;
+    if (typeof getComputedStyle === "function" && document.body) {
+      const bs = getComputedStyle(document.body);
+      padX = (parseFloat(bs.paddingLeft) || 0) + (parseFloat(bs.paddingRight) || 0);
+      padY = (parseFloat(bs.paddingTop) || 0) + (parseFloat(bs.paddingBottom) || 0);
+      gap = 0;
+      if (header) gap += parseFloat(getComputedStyle(header).marginBottom) || 0;
+      if (footer && footer.offsetHeight) gap += parseFloat(getComputedStyle(footer).marginTop) || 0;
+    }
+    let headerH = header ? header.offsetHeight || 0 : 0;
+    if (header && typeof getComputedStyle === "function") {
+      const pos = getComputedStyle(header).position;
+      if (pos === "fixed" || pos === "absolute") headerH = 0; /* 오버레이 HUD는 공간을 차지하지 않음 */
+    }
+    const footerH = footer ? footer.offsetHeight || 0 : 0; /* display:none이면 0 */
+    const size = computeStageSize(viewW - padX, viewH - padY - headerH - footerH - gap);
+    if (size.w > 0 && size.h > 0) {
+      mainEl.style.width = size.w + "px";
+      mainEl.style.height = size.h + "px";
+    }
+  } catch (e) { /* 측정 불가 환경에서는 CSS 폴백 크기 사용 */ }
+  fitCanvas(); /* 표시 크기가 바뀐 뒤 내부 해상도 재계산 */
+}
+let fitTimer = null;
+function scheduleFitLayout() {
+  fitLayout();
+  /* 회전 직후에는 뷰포트 크기가 늦게 확정되는 브라우저가 있어 한 번 더 맞춘다 */
+  if (fitTimer) clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitLayout, 120);
+}
+window.addEventListener("resize", scheduleFitLayout);
+window.addEventListener("orientationchange", scheduleFitLayout);
+try {
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleFitLayout);
+} catch (e) { /* 무시 */ }
 const W = 960, H = 540, GROUND = 500;
 /* 비행 속도감 조정: 발사 속도를 TIME_SCALE배로 낮추고 중력을 그 제곱배로 낮추면
    궤적 모양과 착지 위치(사거리)는 그대로인 채 비행 시간만 1/TIME_SCALE배로 길어진다.
@@ -1834,6 +1885,7 @@ const $ = id => document.getElementById(id);
 function showScreen(name) {
   screen = name;
   paused = false;
+  try { if (document.body && document.body.classList) document.body.classList.toggle("inGame", name === "game"); } catch (e) { /* 무시 */ }
   $("menuScreen").classList.toggle("hidden", name !== "menu");
   $("levelScreen").classList.toggle("hidden", name !== "levels");
   $("howScreen").classList.toggle("hidden", name !== "how");
@@ -1841,6 +1893,7 @@ function showScreen(name) {
   if (name !== "game") $("overlay").classList.add("hidden");
   if (name === "menu") refreshMenu();
   if (name === "levels") refreshLevelGrid();
+  scheduleFitLayout(); /* 가로 플레이 중 HUD 오버레이 전환에 맞춰 캔버스 크기 재계산 */
 }
 function refreshMenu() {
   $("menuStars").textContent = `⭐ ${totalStars()} / ${LEVELS.length * 3}`;
@@ -1955,14 +2008,24 @@ score = levelStartScore = scoreBeforeLevel(levelIdx);
 loadLevel(levelIdx);
 banner = null; /* 메뉴 배경 장면에는 레벨 배너를 띄우지 않는다 */
 showScreen("menu");
-fitCanvas(); /* 첫 프레임부터 고해상도로 */
+fitLayout(); /* 첫 프레임부터 16:9 최대 크기 + 고해상도로 */
 loop();
 
 /* ---------- PWA 서비스 워커 등록 (GitHub Pages에서 홈 화면 설치·오프라인) ----------
    file:// 미리보기나 Streamlit iframe에서는 등록이 실패할 수 있어 조용히 무시한다. */
 try {
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    /* 새 버전이 배포되면 구버전 캐시에 머물지 않도록: 등록 시 업데이트를 확인하고,
+       새 서비스 워커가 제어권을 넘겨받으면 한 번만 새로고침해 최신 화면을 보여준다 */
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+      .then(reg => { if (reg && reg.update) reg.update().catch(() => {}); })
+      .catch(() => {});
+  }
 } catch (e) { /* 무시 */ }
 
 /* ---------- 솔버/테스트용 API (자동 검증 하네스에서 사용) ---------- */
@@ -1993,7 +2056,7 @@ function restoreState(json) {
 }
 if (typeof window !== "undefined") {
   window.SpaceGame = {
-    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex,
+    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex, computeStageSize,
     startLevel, loadLevel, serializeState, restoreState,
     launchWithAbility(dx, dy, abilityDelay = -1) {
       const p = launch(dx, dy);

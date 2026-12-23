@@ -12,7 +12,11 @@ button.primary{background:#6a1b9a;border-color:#ab47bc;font-size:18px;font-weigh
 button.primary:hover{background:#7b1fa2}
 /* 게임 영역: 뷰포트 안에서 16:9를 유지하며 가능한 한 크게.
    Streamlit iframe 안에서도 iframe 높이가 곧 뷰포트라 작게 뜨지 않는다 */
-main{position:relative;flex:1 1 auto;min-height:0;width:min(1600px,100%,calc((100dvh - 118px)*16/9));margin:auto}
+/* 캔버스는 항상 16:9. 실제 크기는 script.js의 fitLayout()이 헤더·푸터 실제 높이를 빼고
+   계산해 px로 지정한다(아래 width는 JS 실행 전/실패 시 폴백). flex로 늘리지 않는다:
+   예전 flex:1 1 auto + height:100% 조합이 세로에서는 캔버스를 세로로 늘리고,
+   가로에서는 헤더가 두 줄로 접힌 만큼 화면이 작아지는 버그의 원인이었다 */
+main{position:relative;flex:0 0 auto;aspect-ratio:16/9;width:min(1600px,100%,calc((100dvh - 150px)*16/9));margin:auto}
 canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-size:13.5px;line-height:1.5;text-align:center}
@@ -76,11 +80,18 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
   .rotateHint{display:inline}
 }
 @media (orientation:landscape) and (max-height:540px){
+  /* 가로 폰: 제목·안내를 숨기고 HUD를 한 줄로 압축해 게임 화면이 높이를 거의 다 쓴다 */
   body{padding:4px 6px}
-  header{margin-bottom:3px}
-  h1{font-size:17px}
+  header{margin-bottom:3px;justify-content:center;flex-wrap:nowrap}
+  /* 플레이 중에는 HUD를 게임 화면 위 반투명 오버레이로 얹어 캔버스가 높이를 거의 다 쓴다 */
+  body.inGame header{position:fixed;top:3px;left:50%;transform:translateX(-50%);z-index:10;width:auto;max-width:calc(100% - 8px);margin:0;padding:2px 12px;background:rgba(10,16,38,.55);border-radius:12px}
+  h1{display:none}
+  .hud{flex-wrap:nowrap;gap:10px;font-size:13.5px;white-space:nowrap}
+  .hud button{min-height:38px;padding:4px 12px;font-size:14px}
+  .volWrap{min-height:38px}
+  .volWrap input[type=range]{width:76px;height:38px}
   footer{display:none}
-  main{width:min(1600px,100%,calc((100dvh - 58px)*16/9))}
+  main{width:min(1600px,100%,calc((100dvh - 52px)*16/9))}
   .gameTitle{font-size:30px !important}
   .panel{padding:14px 24px}
   .menuButtons button{padding:8px 18px;font-size:16px}
