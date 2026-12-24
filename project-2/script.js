@@ -20,8 +20,12 @@ function fitCanvas() {
 }
 /* ---------- 레이아웃: 캔버스 16:9 유지 + 뷰포트 최대 크기 ----------
    헤더·푸터의 실제 높이를 빼고 남는 공간에 16:9로 가장 크게 맞춘다.
-   가로 화면에서는 CSS가 제목·푸터를 숨기고 HUD를 한 줄로 압축하므로
-   게임 화면이 뷰포트 높이의 대부분을 차지한다. 세로에서는 너비 기준으로 맞춘다. */
+   웹 버전은 세로 화면 전용이다: 가로 폰(높이 540px 이하 가로)에서는 CSS 안내
+   오버레이가 뜨고 게임은 자동 일시정지되며, 세로로 돌리면 바로 이어진다.
+   데스크톱·태블릿 가로 화면은 평소처럼 플레이된다.
+   (최종 핸드폰 앱에서는 가로 회전을 지원할 예정) */
+function isPhoneLandscape(viewW, viewH) { return viewW > viewH && viewH <= 540; }
+let rotateAutoPaused = false; /* 가로 회전으로 자동 일시정지했는지(세로 복귀 시 자동 재개용) */
 function computeStageSize(availW, availH) {
   const w = Math.max(0, Math.floor(Math.min(availW, availH * 16 / 9, 1600)));
   return { w, h: Math.floor(w * 9 / 16) };
@@ -36,6 +40,19 @@ function fitLayout() {
     const viewW = vv && vv.width ? vv.width : window.innerWidth;
     const viewH = vv && vv.height ? vv.height : window.innerHeight;
     if (!viewW || !viewH) { fitCanvas(); return; }
+    /* 가로 폰이면 안내 오버레이(CSS)와 함께 플레이 중 게임을 멈춰 둔다.
+       사용자가 직접 일시정지한 경우(rotateAutoPaused=false)는 건드리지 않는다 */
+    try {
+      if (isPhoneLandscape(viewW, viewH)) {
+        if (screen === "game" && !paused) {
+          paused = true; rotateAutoPaused = true;
+          aiming = null; aimPointerId = null; touchGrab = null;
+        }
+      } else if (rotateAutoPaused) {
+        rotateAutoPaused = false;
+        if (screen === "game") paused = false; /* 세로 복귀 즉시 이어서 플레이 */
+      }
+    } catch (e) { /* 초기화 전 호출 등에서는 무시 */ }
     let padX = 20, padY = 16, gap = 12;
     if (typeof getComputedStyle === "function" && document.body) {
       const bs = getComputedStyle(document.body);
@@ -117,7 +134,10 @@ const PIG_SCORE = 1000, BIRD_BONUS = 1500; /* 남은 장비 보너스 축소: �
    외계인 체력 38·장비 5개로 확실히 쉽게, 전체 외계인 체력은 38~69,
    재질 내구도는 25/65/150으로 낮춰 구조물이 시원하게 무너지고,
    궤적은 전 레벨 목적지까지 표시한다. 자동 솔버로 전 레벨 클리어와
-   사용 장비 수를 검증했다(README 참고). */
+   사용 장비 수를 검증했다(README 참고).
+   추가 완화(2026-12-24): 다들 레벨 10을 통과하지 못한다는 의견으로
+   8~10·16~20레벨만 장비 +1개, 외계인 체력 약 15% 하향했다.
+   솔버 기준 장비를 2개 이상 남기고 클리어 가능하게 여유를 확보한다. */
 const LEVELS = [
   { name: "착륙 지점", alienHp: 38, birds: ["red", "red", "blue", "yellow", "red"],
     blocks: [
@@ -177,7 +197,7 @@ const LEVELS = [
       [840,374,70,36,"wood"],
     ],
     pigs: [[540,482,18],[600,449,15],[690,413,15],[840,341,15],[920,482,18]] },
-  { name: "얼음 결정 돔", alienHp: 64, birds: ["blue", "yellow", "red", "black"],
+  { name: "얼음 결정 돔", alienHp: 56, birds: ["blue", "yellow", "red", "red", "black"],
     blocks: [
       [610,462,18,76,"glass"],[675,462,18,76,"glass"],[642,417,115,14,"stone"],
       [618,387,16,46,"glass"],[666,387,16,46,"glass"],[642,358,95,12,"glass"],
@@ -185,7 +205,7 @@ const LEVELS = [
       [810,374,44,44,"tnt"],[810,346,95,12,"glass"],
     ],
     pigs: [[642,481,19],[642,337,15],[720,482,18],[810,480,20],[810,325,15]] },
-  { name: "사령관의 다리", alienHp: 69, birds: ["yellow", "red", "black", "blue"],
+  { name: "사령관의 다리", alienHp: 58, birds: ["yellow", "red", "red", "black", "blue"],
     blocks: [
       [580,455,22,90,"stone"],[880,455,22,90,"stone"],[730,403,340,14,"stone"],
       [660,470,16,60,"glass"],[800,470,16,60,"glass"],
@@ -193,7 +213,7 @@ const LEVELS = [
       [702,317,16,46,"stone"],[758,317,16,46,"stone"],[730,288,100,12,"stone"],
     ],
     pigs: [[705,482,18],[760,482,18],[730,381,15],[730,267,15],[622,482,17],[925,482,18]] },
-  { name: "외계 사령부", alienHp: 62, birds: ["yellow", "blue", "yellow", "red", "black"],
+  { name: "외계 사령부", alienHp: 52, birds: ["yellow", "blue", "yellow", "red", "red", "black"],
     blocks: [
       [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
       [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"stone"],
@@ -208,8 +228,8 @@ const LEVELS = [
      11~15: 구조는 복잡하게, 장비는 넉넉하게(5~6개). 새 요소는 하나씩 도입한다.
        - 보호막 외계인: pigs 항목 4번째 값 1 = 보호막 체력 35가 먼저 깎인다.
        - 레벨별 중력: gravity 배율(궤적 미리보기·Matter 중력에 동일 적용).
-     16~20: 도전 구간. 장비 4~5개로 빠듯하지만, 솔버 기준 1개 이상 남기고
-     클리어 가능하게 여유를 둔다(사람이 실제로 깰 수 있어야 한다). */
+     16~20: 도전 구간. 2026-12-24 완화로 장비 5~6개, 솔버 기준 2개 이상
+     남기고 클리어 가능하게 여유를 둔다(사람이 실제로 깰 수 있어야 한다). */
   { name: "보호막 전초기지", alienHp: 55, birds: ["red", "blue", "yellow", "red", "black"],
     blocks: [
       [620,470,16,60,"glass"],[680,470,16,60,"glass"],[650,433,110,14,"wood"],
@@ -257,7 +277,7 @@ const LEVELS = [
       [730,338,70,36,"glass"],
     ],
     pigs: [[480,482,17],[540,482,18],[620,413,15,1],[840,413,15],[730,305,15,1],[920,482,18]] },
-  { name: "반물질 연쇄망", alienHp: 68, birds: ["yellow", "blue", "red", "black"],
+  { name: "반물질 연쇄망", alienHp: 58, birds: ["yellow", "blue", "red", "red", "black"],
     blocks: [
       [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
       [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
@@ -267,7 +287,7 @@ const LEVELS = [
       [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"tnt"],[870,328,95,12,"wood"],
     ],
     pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15],[715,306,15,1],[855,306,15]] },
-  { name: "보호막 사령탑", alienHp: 66, gravity: 0.85, birds: ["blue", "yellow", "red", "black", "yellow"],
+  { name: "보호막 사령탑", alienHp: 50, gravity: 0.85, birds: ["blue", "yellow", "red", "black", "yellow", "red"],
     blocks: [
       [560,462,18,76,"wood"],[620,462,18,76,"wood"],[590,417,110,14,"stone"],
       [590,388,44,44,"tnt"],[590,360,90,12,"wood"],
@@ -278,7 +298,7 @@ const LEVELS = [
       [875,388,44,44,"stone"],[875,360,90,12,"wood"],
     ],
     pigs: [[590,481,19],[590,338,15,1],[730,482,18],[730,242,15,1],[875,481,19],[875,338,15,1],[660,483,17]] },
-  { name: "쌍둥이 다리", alienHp: 68, gravity: 1.12, birds: ["yellow", "red", "blue", "black", "yellow"],
+  { name: "쌍둥이 다리", alienHp: 58, gravity: 1.12, birds: ["yellow", "red", "blue", "red", "black", "yellow"],
     blocks: [
       [575,455,22,90,"stone"],[730,455,22,90,"stone"],[652,403,210,14,"stone"],
       [652,374,44,44,"tnt"],[652,346,170,12,"wood"],
@@ -288,7 +308,7 @@ const LEVELS = [
       [765,482,36,36,"wood"],
     ],
     pigs: [[620,482,18],[690,482,18],[652,266,15,1],[765,449,15],[835,482,18],[895,482,18],[862,324,15,1],[540,482,17]] },
-  { name: "얼음 결정 미궁", alienHp: 74, birds: ["blue", "blue", "yellow", "black"],
+  { name: "얼음 결정 미궁", alienHp: 62, birds: ["blue", "blue", "yellow", "red", "black"],
     blocks: [
       [555,462,18,76,"glass"],[625,462,18,76,"glass"],[590,417,120,14,"glass"],
       [565,387,16,46,"glass"],[615,387,16,46,"glass"],[590,358,100,12,"stone"],[590,329,36,36,"tnt"],
@@ -298,7 +318,7 @@ const LEVELS = [
       [845,387,16,46,"glass"],[895,387,16,46,"glass"],[870,358,100,12,"stone"],
     ],
     pigs: [[590,481,19],[590,300,15,1],[660,483,17],[732,480,20],[732,324,15],[870,481,19],[870,336,15,1],[925,482,17]] },
-  { name: "최종 사령부", alienHp: 72, gravity: 0.92, birds: ["yellow", "blue", "red", "yellow", "black"],
+  { name: "최종 사령부", alienHp: 60, gravity: 0.92, birds: ["yellow", "blue", "red", "yellow", "red", "black"],
     blocks: [
       [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"stone"],
       [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"stone"],
@@ -835,6 +855,13 @@ function explode(x, y, radius, dmg) {
   dustBurst(x, Math.min(y + 30, GROUND - 4), 14);
   sfxExplosion();
   syncAll();
+  /* 폭발에 휘말린 발사체는 잔해처럼 오래 굴러다니지 않게 표시해 둔다.
+     step()에서 약 0.3초 뒤 파편 이펙트와 함께 사라진다(레벨 2에서
+     반물질 폭탄이 터진 뒤 로켓/탐사선이 한참 남아 있던 문제 수정). */
+  for (const p of projectiles) {
+    if (p.dead || p.blastAge >= 0) continue;
+    if (Math.hypot(p.x - x, p.y - y) < radius + p.r) p.blastAge = p.age;
+  }
   for (const b of blocks) {
     if (b.dead) continue;
     const d = Math.hypot(b.x - x, b.y - y);
@@ -954,7 +981,8 @@ function makeProjectile(type, x, y, vx, vy) {
   });
   Matter.Body.setVelocity(body, { x: vx, y: vy });
   Matter.Body.setAngularVelocity(body, 0.06);
-  const p = { type, x, y, vx, vy, r: spec.r, abilityUsed: false, rest: 0, age: 0, trail: [], body };
+  const p = { type, x, y, vx, vy, r: spec.r, abilityUsed: false, rest: 0, age: 0, trail: [], body,
+              firstHitAge: -1, blastAge: -1 };
   body.plugin.ent = p; body.plugin.kind = "craft";
   Matter.Composite.add(world, body);
   projectiles.push(p);
@@ -1005,6 +1033,11 @@ function onCollisions(ev) {
     const a = pair.bodyA, b = pair.bodyB;
     const ka = a.plugin.kind, kb = b.plugin.kind;
     const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y) * IMPACT_SCALE;
+    for (const body of [a, b]) {
+      const ent = body.plugin.ent;
+      if (body.plugin.kind === "craft" && ent && !ent.dead && ent.firstHitAge < 0)
+        ent.firstHitAge = ent.age;
+    }
     if (rel < 2.1) continue;
     handleHit(a, b, rel);
     handleHit(b, a, rel);
@@ -1096,10 +1129,20 @@ function step() {
        셌기 때문에 구조물 위에 얹힌 우주선이 16초 수명 제한까지 남아
        다음 발사로 넘어가지 못했다. 정점 부근의 순간 저속은 지속 시간
        (40스텝)으로 걸러진다. */
-    if (p.age > 30 && speed < 1.35 * VEL_SCALE) p.rest++;
+    if (p.age > 30 && speed < 1.6 * VEL_SCALE) p.rest++;
     else if (p.rest < 900) p.rest = 0;
-    if (p.x > W + 90 || p.x < -90 || p.y > H + 90) killProjectile(p);
-    else if (p.rest > 40 || p.age > 60 * 9) killProjectile(p); /* 수명 상한 9초 */
+    /* 충돌 뒤에는 오래 남기지 않는다: 폭발에 휘말리면 0.3초, 첫 충돌 후
+       2초가 지나고 속도가 줄었으면, 늦어도 첫 충돌 후 3초에는 정리한다.
+       붕괴 연출은 블록·먼지가 이어가므로 턴 대기가 확 줄어든다. */
+    const sinceHit = p.firstHitAge >= 0 ? p.age - p.firstHitAge : -1;
+    if (p.blastAge >= 0 && p.age - p.blastAge >= 12) {
+      burst(p.x, p.y, BIRDS[p.type].accent, 12, 3.4);
+      killProjectile(p);
+    }
+    else if (p.x > W + 90 || p.x < -90 || p.y > H + 90) killProjectile(p);
+    else if (sinceHit > 120 && speed < 5 * VEL_SCALE) killProjectile(p);
+    else if (sinceHit > 180) killProjectile(p);
+    else if (p.rest > 34 || p.age > 60 * 9) killProjectile(p); /* 수명 상한 9초 */
   }
   projectiles = projectiles.filter(p => !p.dead);
   if (flying && flying.dead) flying = projectiles[0] || null;
@@ -1120,12 +1163,12 @@ function step() {
     flySteps++;
     const quiet = projectiles.length === 0 && pendingExplosions.length === 0;
     quietSteps = quiet ? quietSteps + 1 : 0;
-    if (quiet && worldSettled()) { if (++settleCount > 38) endTurn(); }
-    else if (quiet && maxWorldSpeed() < 1.35 * VEL_SCALE) { if (++settleCount > 110) endTurn(); }
+    if (quiet && worldSettled()) { if (++settleCount > 24) endTurn(); }
+    else if (quiet && maxWorldSpeed() < 1.35 * VEL_SCALE) { if (++settleCount > 60) endTurn(); }
     else settleCount = 0;
     /* 블록이 미세하게 떨려 정지 판정이 안 걸려도, 발사체가 사라진 뒤
-       4초가 지나면 턴을 끝낸다(붕괴 연출 시간은 충분히 확보). */
-    if (state === "fly" && quietSteps > 60 * 4) endTurn();
+       2.5초가 지나면 턴을 끝낸다(붕괴 연출 시간은 충분히 확보). */
+    if (state === "fly" && quietSteps > 150) endTurn();
     if (state === "fly" && flySteps > 60 * 10) { /* 안전장치: 발사 후 10초 넘으면 무조건 턴 종료 */
       for (const p of [...projectiles]) killProjectile(p);
       projectiles = [];
@@ -1438,6 +1481,42 @@ function circleRotatedRectHit(cx, cy, r, b) {
   const ny = Math.max(-b.h / 2, Math.min(ly, b.h / 2));
   return Math.hypot(lx - nx, ly - ny) < r;
 }
+/* 궤적 미리보기 계산: Matter 물리와 같은 적분 순서(위치 이동 후 중력 가산)로
+   땅·블록(회전 반영)·외계인에 처음 닿는 지점까지 시뮬레이션한다.
+   점은 스텝 간격이 아니라 경로 거리 약 13px마다 찍는다. 예전에는 2스텝마다
+   찍어 속도가 빠른 구간(레벨 4처럼 세게 당길 때)에서 점 간격이 30px 넘게
+   벌어져 포물선이 중간에 끊겨 보였다. */
+function computeTrajectory(type, bx, by) {
+  const r = BIRDS[type].r;
+  let px = SLING.x, py = SLING.y;
+  let vx = (SLING.x - bx) * LAUNCH, vy = (SLING.y - by) * LAUNCH;
+  const pts = [];
+  let end = null, lastX = px, lastY = py, carry = 0;
+  for (let i = 0; i < 600; i++) {
+    const prevX = px, prevY = py;
+    px += vx; py += vy; vy += GRAV * levelGravity(); /* 레벨별 중력과 동일하게 */
+    if (py + r > GROUND) { end = { x: px, y: GROUND - r, r }; }
+    else if (blocks.some(b => !b.dead && circleRotatedRectHit(px, py, r, b)) ||
+             pigs.some(pg => !pg.dead && Math.hypot(px - pg.x, py - pg.y) < r + pg.r)) {
+      end = { x: px, y: py, r };
+    }
+    const segEndX = end ? end.x : px, segEndY = end ? end.y : py;
+    let segLen = Math.hypot(segEndX - prevX, segEndY - prevY);
+    let used = 0;
+    while (carry + (segLen - used) >= 13) {
+      const need = 13 - carry;
+      used += need;
+      const t = segLen ? used / segLen : 0;
+      lastX = prevX + (segEndX - prevX) * t;
+      lastY = prevY + (segEndY - prevY) * t;
+      pts.push({ x: lastX, y: lastY });
+      carry = 0;
+    }
+    carry += segLen - used;
+    if (end) break;
+  }
+  return { pts, end };
+}
 function drawBlock(b) {
   const m = MATERIALS[b.m];
   ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle || 0);
@@ -1655,38 +1734,18 @@ function draw() {
   }
 
   const current = state === "aim" ? queue[0] : null;
-  let aimEnd = null; /* 궤적 최종 목적지 (구조물 위에 그리기 위해 보관) */
+  let aimEnd = null, aimPts = []; /* 궤적 점·목적지 (구조물 위에 그리기 위해 보관) */
   if (current) {
     const bx = aiming ? aiming.x : SLING.x, by = aiming ? aiming.y : SLING.y;
     if (aiming) {
       ctx.strokeStyle = "rgba(77,208,225,.9)"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(SLING.x - 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(SLING.x + 17, SLING.y - 14); ctx.lineTo(bx, by); ctx.stroke();
-      /* 궤적 미리보기: Matter 물리와 같은 적분 순서(위치 이동 후 중력 가산)로
-         땅·블록(회전 반영)·외계인에 처음 닿는 지점까지 시뮬레이션한다.
-         난이도 절충: 레벨 1~3은 목적지까지 전부, 이후 레벨은 점점 짧게만 보여줘
-         착지 지점은 감으로 잡아야 한다(완전히 없애지는 않음). */
-      const r = BIRDS[current].r;
-      const previewFrac = 1; /* 전 레벨 목적지까지 표시(조준 부담 완화) */
-      let px = SLING.x, py = SLING.y, vx = (SLING.x - bx) * LAUNCH, vy = (SLING.y - by) * LAUNCH;
-      const pts = [];
-      let endX = null, endY = null;
-      for (let i = 0; i < 400; i++) {
-        px += vx; py += vy; vy += GRAV * levelGravity(); /* 레벨별 중력과 동일하게 */
-        if (py + r > GROUND) { endX = px; endY = GROUND - r; break; }
-        if (blocks.some(b => !b.dead && circleRotatedRectHit(px, py, r, b)) ||
-            pigs.some(pg => !pg.dead && Math.hypot(px - pg.x, py - pg.y) < r + pg.r)) {
-          endX = px; endY = py; break;
-        }
-        if (i % 2 === 0) pts.push({ x: px, y: py });
-      }
-      const showCount = Math.max(4, Math.floor(pts.length * previewFrac));
-      for (const pt of pts.slice(0, showCount)) {
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
-        ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
-      }
-      if (endX !== null && previewFrac >= 1) aimEnd = { x: endX, y: endY, r };
+      /* 궤적 점은 구조물 뒤에 가려 끊겨 보이지 않게, 블록·외계인을 그린 뒤
+         목적지 점과 함께 위에 그린다(아래 aimPts). */
+      const traj = computeTrajectory(current, bx, by);
+      aimPts = traj.pts;
+      aimEnd = traj.end;
     }
     drawCraft(bx, by, current, aiming ? Math.atan2(SLING.y - by, SLING.x - bx) : 0);
     /* 대기 중인 탐사 장비 */
@@ -1703,6 +1762,11 @@ function draw() {
   for (const b of blocks) if (!b.dead) drawBlock(b);
   for (const p of pigs) if (!p.dead) drawAlien(p);
 
+  for (const pt of aimPts) {
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1; ctx.stroke();
+  }
   if (aimEnd) {
     /* 최종 목적지: 중간 궤적 점과 똑같은 하얀 점 하나 (구조물 위에 보이게 마지막에 그림) */
     const { x: endX, y: endY, r } = aimEnd;
@@ -1893,7 +1957,7 @@ function showScreen(name) {
   if (name !== "game") $("overlay").classList.add("hidden");
   if (name === "menu") refreshMenu();
   if (name === "levels") refreshLevelGrid();
-  scheduleFitLayout(); /* 가로 플레이 중 HUD 오버레이 전환에 맞춰 캔버스 크기 재계산 */
+  scheduleFitLayout(); /* 화면 전환에 맞춰 캔버스 크기 재계산 */
 }
 function refreshMenu() {
   $("menuStars").textContent = `⭐ ${totalStars()} / ${LEVELS.length * 3}`;
@@ -2056,7 +2120,7 @@ function restoreState(json) {
 }
 if (typeof window !== "undefined") {
   window.SpaceGame = {
-    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex, computeStageSize,
+    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex, computeStageSize, isPhoneLandscape, computeTrajectory,
     startLevel, loadLevel, serializeState, restoreState,
     launchWithAbility(dx, dy, abilityDelay = -1) {
       const p = launch(dx, dy);
@@ -2076,6 +2140,9 @@ if (typeof window !== "undefined") {
     get masterGainValue() { return masterGain ? masterGain.gain.value : null; },
     get engineGravity() { return engine ? engine.gravity.y : null; },
     get queue() { return [...queue]; },
+    get projectiles() { syncAll(); return projectiles.map(p => ({ type: p.type, x: p.x, y: p.y, vx: p.vx, vy: p.vy, age: p.age, rest: p.rest, dead: !!p.dead, firstHitAge: p.firstHitAge, blastAge: p.blastAge })); },
+    get pendingExplosions() { return pendingExplosions.length; },
+    get particles() { return particles.length; },
     get score() { return score; },
     aliveAliens() { return pigs.filter(pg => !pg.dead).length; },
     alienHpLeft() { return pigs.reduce((sum, pg) => sum + Math.max(0, pg.hp) + Math.max(0, pg.shieldHp || 0), 0); },

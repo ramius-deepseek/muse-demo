@@ -20,7 +20,15 @@ main{position:relative;flex:0 0 auto;aspect-ratio:16/9;width:min(1600px,100%,cal
 canvas{width:100%;height:100%;display:block;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.5);touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
 footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-size:13.5px;line-height:1.5;text-align:center}
-.rotateHint{display:none;color:#ffd54a;font-weight:600}
+.portraitHint{display:none;color:#ffd54a;font-weight:600}
+.portraitInfo{display:none;margin-top:4px;color:#8fa8cc;font-size:12px}
+/* 가로 폰 안내 오버레이: 웹은 세로 전용이라 가로에서는 플레이를 가리고 안내만 띄운다.
+   게임 상태는 그대로 유지되고(자동 일시정지), 세로로 돌리면 즉시 복귀한다 */
+#rotateOverlay{display:none;position:fixed;inset:0;z-index:50;background:linear-gradient(#171038,#070b24);align-items:center;justify-content:center;text-align:center;padding:24px}
+.rotateCard h2{font-size:26px;margin:10px 0}
+.rotateCard p{color:#c7d8f2;line-height:1.7;font-size:15px}
+.rotateIcon{font-size:56px;animation:rotatePhone 1.6s ease-in-out infinite}
+@keyframes rotatePhone{0%,100%{transform:rotate(90deg)}50%{transform:rotate(0deg)}}
 
 /* ---------- 메뉴·레벨 선택·플레이 방법·일시정지 화면 ---------- */
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,28,.45);border-radius:14px;padding:12px;z-index:5}
@@ -77,25 +85,16 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
   footer{font-size:12px}
 }
 @media (max-width:640px) and (orientation:portrait){
-  .rotateHint{display:inline}
+  .portraitHint{display:inline}
+  .portraitInfo{display:block} /* 세로에서 남는 아래 공간에 장비 상성 요약 */
+  header{gap:4px 8px}
+  .hud{gap:8px}
+  .hud button{padding:6px 10px}
 }
 @media (orientation:landscape) and (max-height:540px){
-  /* 가로 폰: 제목·안내를 숨기고 HUD를 한 줄로 압축해 게임 화면이 높이를 거의 다 쓴다 */
-  body{padding:4px 6px}
-  header{margin-bottom:3px;justify-content:center;flex-wrap:nowrap}
-  /* 플레이 중에는 HUD를 게임 화면 위 반투명 오버레이로 얹어 캔버스가 높이를 거의 다 쓴다 */
-  body.inGame header{position:fixed;top:3px;left:50%;transform:translateX(-50%);z-index:10;width:auto;max-width:calc(100% - 8px);margin:0;padding:2px 12px;background:rgba(10,16,38,.55);border-radius:12px}
-  h1{display:none}
-  .hud{flex-wrap:nowrap;gap:10px;font-size:13.5px;white-space:nowrap}
-  .hud button{min-height:38px;padding:4px 12px;font-size:14px}
-  .volWrap{min-height:38px}
-  .volWrap input[type=range]{width:76px;height:38px}
-  footer{display:none}
-  main{width:min(1600px,100%,calc((100dvh - 52px)*16/9))}
-  .gameTitle{font-size:30px !important}
-  .panel{padding:14px 24px}
-  .menuButtons button{padding:8px 18px;font-size:16px}
-  .levelCard{min-height:64px;padding:6px 4px}.levelCard .lvNum{font-size:18px}.levelCard .lvStars{font-size:13px;min-height:16px}
+  /* 가로 폰: 웹은 세로 전용. 게임 화면을 억지로 줄이지 않고 안내 오버레이를 띄운다.
+     데스크톱·태블릿 가로(높이 540px 초과)는 이 규칙에 걸리지 않아 평소처럼 플레이된다 */
+  #rotateOverlay{display:flex}
 }
 
 /* 볼륨 슬라이더: 휴대폰 터치로 잡기 쉽게 높이 44px 영역 확보 */
