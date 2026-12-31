@@ -1,7 +1,7 @@
 "use strict";
 /* 우주 탐사대 대작전 (Star Expedition) — 2단계: Matter.js 물리 엔진 + 난이도 상향
    메인 메뉴·레벨 선택·플레이 방법·일시정지, 레벨별 별점/최고 점수 저장(localStorage),
-   20개 레벨, 탐사 장비 4종 특수 능력, 파괴 가능한 외계 기지, 반물질 폭발, 파티클, 효과음(WebAudio) */
+   40개 레벨, 탐사 장비 5종 특수 능력, 파괴 가능한 외계 기지, 반물질 폭발, 파티클, 효과음(WebAudio) */
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 /* 고해상도 렌더링: 캔버스 내부 해상도를 표시 크기 x 기기 픽셀 비율(DPR)로 올려
@@ -102,7 +102,7 @@ const IMPACT_SCALE = 0.88 / TIME_SCALE;
 const VEL_SCALE = TIME_SCALE / 0.88; /* 속도 임계값·충격 속도 환산용 */
 const SLING = { x: 190, y: 430 }; /* 최대한 당겨도 화면 왼쪽 밖으로 나가지 않게 앞쪽에 배치 */
 
-/* 탐사 장비 4종 (내부 키는 기존 저장·레벨 데이터 호환을 위해 유지)
+/* 탐사 장비 5종 (내부 키는 기존 저장·레벨 데이터 호환을 위해 유지)
    strongVs: 상성 재질. 그 재질을 맞히면 피해 1.5배, 그 외에는 패널티 없이 기본 피해.
    탐사 로켓(red)은 만능형이라 상성이 없다. */
 const BIRDS = {
@@ -110,6 +110,7 @@ const BIRDS = {
   blue:   { color: "#37c8d9", accent: "#1565c0", r: 13, power: 0.8, name: "삼중 탐사선", icon: "🛸", strongVs: "glass" },
   yellow: { color: "#ffb300", accent: "#e65100", r: 15, power: 0.9, name: "부스터 로켓", icon: "⚡", strongVs: "wood" },
   black:  { color: "#4527a0", accent: "#e040fb", r: 19, power: 1.5, name: "반물질 위성", icon: "🛰️", strongVs: "stone" },
+  magnet: { color: "#ef5350", accent: "#ffd54a", r: 16, power: 1.1, name: "자석 폭탄", icon: "🧲", strongVs: "wood" },
 };
 /* 재질 3단계 통일: 1단계 약함(얼음 결정) / 2단계 중간(우주 합금) / 3단계 강함(암석).
    반물질 폭탄은 단계가 없는 특수 재질(연쇄 폭발)로 분리한다.
@@ -127,7 +128,7 @@ function damageMultiplier(craftType, materialKey) {
   const spec = BIRDS[craftType];
   return spec && spec.strongVs === materialKey ? AFFINITY_BONUS : 1;
 }
-const PIG_SCORE = 1000, BIRD_BONUS = 1500; /* 남은 장비 보너스 축소: 별 3개는 숙련자용 */
+const PIG_SCORE = 1000, BOSS_SCORE = 3000, BIRD_BONUS = 1500; /* 사령관 외계인(35·40레벨 보스)은 3,000점 */ /* 남은 장비 보너스 축소: 별 3개는 숙련자용 */
 
 /* 난이도 완화 조정(2026-12-21): 중간 난이도에서도 레벨 1을 못 깬다는
    플레이 의견을 반영해 한 단계 더 쉽게 했다. 레벨 1은 튜토리얼답게
@@ -329,7 +330,213 @@ const LEVELS = [
       [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"stone"],
     ],
     pigs: [[590,482,18],[660,483,17],[730,482,18],[800,483,17],[870,482,18],[575,306,15,1],[730,242,15,1],[855,306,15,1],[925,482,17]] },
+  /* ---------- 21~30레벨 확장 (2026-12-25) ----------
+     21~23 움직이는 플랫폼, 24~26 바람, 27~28 자석 폭탄, 29~30 조합.
+     난이도는 16~20 완화본과 비슷한 체감으로 장비 6~7개를 넉넉히 준다.
+     platforms: [x,y,w,h,축("x"/"y"),진폭,주기(스텝),위상]
+     wind: 발사체 수평 가속도(px/step²). 궤적 미리보기와 실제 비행에 동일 적용. */
+  { name: "움직이는 전초기지", alienHp: 52, birds: ["red", "blue", "yellow", "red", "yellow", "black"],
+    blocks: [
+      [600,470,16,60,"glass"],[660,470,16,60,"glass"],[630,433,110,14,"wood"],
+      [605,403,16,46,"glass"],[655,403,16,46,"glass"],[630,374,95,12,"wood"],
+      [845,462,18,76,"wood"],[905,462,18,76,"wood"],[875,417,110,14,"stone"],
+      [875,388,44,44,"tnt"],[875,360,90,12,"wood"],
+    ],
+    platforms: [[745,392,120,14,"x",34,360,0]],
+    pigs: [[630,481,19],[630,352,15],[745,370,16],[875,480,20],[875,338,15],[540,482,17]] },
+  { name: "승강 플랫폼 기지", alienHp: 54, birds: ["blue", "yellow", "red", "blue", "red", "black"],
+    blocks: [
+      [558,450,18,100,"wood"],[622,450,18,100,"wood"],[590,393,110,14,"glass"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [838,450,18,100,"wood"],[902,450,18,100,"wood"],[870,393,110,14,"glass"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+    ],
+    platforms: [[730,398,124,14,"y",30,420,0]],
+    pigs: [[590,482,18],[575,306,15],[730,376,16,1],[870,482,18],[855,306,15],[660,483,17]] },
+  { name: "쌍둥이 플랫폼", alienHp: 56, birds: ["yellow", "blue", "red", "yellow", "blue", "black"],
+    blocks: [
+      [565,462,18,76,"stone"],[625,462,18,76,"stone"],[595,417,110,14,"wood"],
+      [595,388,44,44,"tnt"],[595,360,90,12,"wood"],
+      [850,462,18,76,"stone"],[910,462,18,76,"stone"],[880,417,110,14,"wood"],
+      [880,388,44,44,"stone"],[880,360,90,12,"wood"],
+      [730,482,70,36,"stone"],
+    ],
+    platforms: [[670,330,108,14,"x",30,380,0],[800,300,108,14,"y",26,460,120]],
+    pigs: [[595,481,19],[595,338,15],[670,309,15],[730,449,16,1],[800,279,15],[880,481,19],[880,338,15]] },
+  { name: "순풍 협곡", alienHp: 54, wind: 0.045, birds: ["red", "yellow", "blue", "red", "yellow", "black"],
+    blocks: [
+      [600,455,18,90,"stone"],[660,455,18,90,"stone"],[630,403,110,14,"stone"],
+      [630,374,44,44,"tnt"],[630,346,100,12,"wood"],
+      [750,462,18,76,"wood"],[810,462,18,76,"wood"],[780,417,110,14,"stone"],
+      [755,387,16,46,"glass"],[805,387,16,46,"glass"],[780,358,95,12,"wood"],
+      [868,455,18,90,"stone"],[928,455,18,90,"stone"],[898,403,95,14,"stone"],
+    ],
+    pigs: [[630,480,19],[630,324,15],[780,481,19],[780,336,15,1],[898,480,19],[540,482,17]] },
+  { name: "역풍 요새", alienHp: 56, wind: -0.05, birds: ["yellow", "yellow", "red", "blue", "red", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15],[715,306,15,1],[855,306,15]] },
+  { name: "폭풍 다리", alienHp: 58, wind: 0.065, birds: ["blue", "red", "yellow", "blue", "red", "black"],
+    blocks: [
+      [575,455,22,90,"stone"],[730,455,22,90,"stone"],[652,403,210,14,"stone"],
+      [652,374,44,44,"tnt"],[652,346,170,12,"wood"],
+      [800,455,22,90,"stone"],[925,455,22,90,"stone"],[862,403,180,14,"stone"],
+      [862,374,44,44,"stone"],[862,346,150,12,"wood"],
+      [625,317,16,46,"stone"],[680,317,16,46,"stone"],[652,288,100,12,"stone"],
+    ],
+    pigs: [[620,482,18],[690,482,18],[652,266,15,1],[765,482,17],[835,482,18],[895,482,18],[862,324,15]] },
+  { name: "자석 실험장", alienHp: 54, birds: ["magnet", "red", "blue", "yellow", "magnet", "black"],
+    blocks: [
+      [600,462,18,76,"wood"],[665,462,18,76,"wood"],[632,417,115,14,"wood"],
+      [608,387,16,46,"glass"],[656,387,16,46,"glass"],[632,358,100,12,"wood"],
+      [765,455,20,90,"wood"],[855,455,20,90,"wood"],[810,403,125,14,"stone"],
+      [810,374,44,44,"tnt"],[810,346,100,12,"wood"],
+      [720,482,36,36,"wood"],
+    ],
+    pigs: [[632,481,19],[632,336,15],[720,449,15],[810,480,20],[810,324,15,1],[915,482,17]] },
+  { name: "자석 연쇄망", alienHp: 56, birds: ["yellow", "magnet", "blue", "red", "magnet", "black"],
+    blocks: [
+      [558,450,18,100,"wood"],[622,450,18,100,"wood"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"wood"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"wood"],
+      [838,450,18,100,"wood"],[902,450,18,100,"wood"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15,1],[715,306,15],[855,306,15,1]] },
+  { name: "폭풍 플랫폼", alienHp: 58, wind: -0.045, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+      [730,482,70,36,"stone"],
+    ],
+    platforms: [[730,360,124,14,"x",26,400,60]],
+    pigs: [[590,482,18],[575,306,15],[730,338,16,1],[730,449,16],[870,482,18],[855,306,15,1],[660,483,17]] },
+  { name: "중간 사령부", alienHp: 62, wind: 0.04, gravity: 0.92, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"stone"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"stone"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [730,296,16,52,"stone"],[730,264,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"stone"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"stone"],
+    ],
+    platforms: [[645,285,64,14,"y",18,440,0]],
+    pigs: [[590,482,18],[645,264,15,1],[730,482,18],[800,483,17],[870,482,18],[575,306,15,1],[730,242,15,1],[855,306,15]] },
+  /* ---------- 31~40레벨 확장 (2026-12-31) ----------
+     지금까지 요소 총집합: 보호막·중력·플랫폼·바람·자석 폭탄 조합.
+     pigs 항목 4번째 값 2 = 사령관 외계인(보스): 크고(r 27) 체력 2.5배,
+     보호막 60, 처치 3,000점. 35레벨 중간 보스, 40레벨 최종 보스.
+     난이도는 21~30과 비슷한 체감으로 장비 7~8개를 넉넉히 준다. */
+  { name: "폭풍 전초기지", alienHp: 54, wind: 0.05, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [
+      [600,470,16,60,"glass"],[660,470,16,60,"glass"],[630,433,110,14,"wood"],
+      [605,403,16,46,"glass"],[655,403,16,46,"glass"],[630,374,95,12,"wood"],
+      [845,462,18,76,"wood"],[905,462,18,76,"wood"],[875,417,110,14,"stone"],
+      [875,388,44,44,"tnt"],[875,360,90,12,"wood"],
+    ],
+    platforms: [[745,392,120,14,"x",30,380,40]],
+    pigs: [[630,481,19],[630,352,15],[745,370,16,1],[875,480,20],[875,338,15],[540,482,17]] },
+  { name: "고중력 자석 채굴장", alienHp: 56, gravity: 1.15, birds: ["yellow", "magnet", "red", "yellow", "blue", "magnet", "black"],
+    blocks: [
+      [565,455,18,90,"stone"],[625,455,18,90,"stone"],[595,403,110,14,"wood"],
+      [595,374,44,44,"tnt"],[595,346,100,12,"wood"],
+      [715,462,18,76,"wood"],[775,462,18,76,"wood"],[745,417,110,14,"wood"],
+      [720,387,16,46,"glass"],[770,387,16,46,"glass"],[745,358,95,12,"wood"],
+      [855,455,18,90,"stone"],[915,455,18,90,"stone"],[885,403,110,14,"wood"],[885,374,44,44,"tnt"],
+    ],
+    pigs: [[595,480,19],[595,324,15],[745,481,19],[745,336,15,1],[885,480,19],[670,482,17],[815,482,17]] },
+  { name: "역풍 승강 요새", alienHp: 56, wind: -0.05, birds: ["yellow", "yellow", "magnet", "blue", "red", "magnet", "black"],
+    blocks: [
+      [558,450,18,100,"wood"],[622,450,18,100,"wood"],[590,393,110,14,"glass"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [838,450,18,100,"wood"],[902,450,18,100,"wood"],[870,393,110,14,"glass"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+      [730,482,70,36,"stone"],
+    ],
+    platforms: [[730,352,124,14,"x",28,400,30]],
+    pigs: [[590,482,18],[575,306,15],[730,330,16,1],[730,449,16],[870,482,18],[855,306,15],[660,483,17]] },
+  { name: "저중력 보호막 돔", alienHp: 54, gravity: 0.8, birds: ["blue", "magnet", "yellow", "blue", "red", "magnet", "black"],
+    blocks: [
+      [585,462,18,76,"glass"],[660,462,18,76,"glass"],[622,417,120,14,"stone"],
+      [598,387,16,46,"glass"],[646,387,16,46,"glass"],[622,358,100,12,"glass"],
+      [622,329,36,36,"tnt"],
+      [780,455,20,90,"glass"],[865,455,20,90,"glass"],[822,403,130,14,"stone"],
+      [822,374,44,44,"tnt"],[822,346,100,12,"glass"],
+      [720,482,36,36,"wood"],
+    ],
+    pigs: [[622,481,19],[622,300,15,1],[720,449,15,1],[822,480,20],[822,324,15,1],[915,482,17],[540,482,17]] },
+  { name: "사령관의 전초기지", alienHp: 56, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black", "red"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"tnt"],[870,328,95,12,"wood"],
+      [672,482,36,36,"stone"],[788,482,36,36,"stone"],
+    ],
+    pigs: [[590,482,18],[575,306,15],[730,473,27,2],[870,482,18],[855,306,15,1],[660,483,17],[800,483,17]] },
+  { name: "태풍 자석 다리", alienHp: 58, wind: -0.065, birds: ["yellow", "magnet", "yellow", "blue", "red", "magnet", "black"],
+    blocks: [
+      [575,455,22,90,"stone"],[730,455,22,90,"stone"],[652,403,210,14,"wood"],
+      [652,374,44,44,"tnt"],[652,346,170,12,"wood"],
+      [800,455,22,90,"stone"],[925,455,22,90,"stone"],[862,403,180,14,"wood"],
+      [862,374,44,44,"stone"],[862,346,150,12,"wood"],
+      [625,317,16,46,"wood"],[680,317,16,46,"wood"],[652,288,100,12,"wood"],
+    ],
+    pigs: [[620,482,18],[690,482,18],[652,266,15,1],[765,482,17],[835,482,18],[895,482,18],[862,324,15]] },
+  { name: "고중력 승강탑", alienHp: 58, gravity: 1.12, birds: ["yellow", "red", "magnet", "yellow", "blue", "magnet", "black"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+      [730,482,70,36,"stone"],
+    ],
+    platforms: [[730,368,124,14,"y",28,420,80]],
+    pigs: [[590,482,18],[575,306,15],[730,346,16,1],[730,449,16],[870,482,18],[855,306,15,1],[660,483,17]] },
+  { name: "순풍 연쇄 요새", alienHp: 58, wind: 0.055, birds: ["blue", "magnet", "yellow", "red", "magnet", "blue", "black"],
+    blocks: [
+      [558,450,18,100,"wood"],[622,450,18,100,"wood"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"stone"],[590,328,95,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"wood"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"wood"],
+      [838,450,18,100,"wood"],[902,450,18,100,"wood"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+    ],
+    pigs: [[590,482,18],[660,483,17],[730,482,18],[870,482,18],[575,306,15,1],[715,306,15],[855,306,15,1]] },
+  { name: "혜성 플랫폼 미궁", alienHp: 58, gravity: 0.85, wind: -0.04, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [
+      [555,462,18,76,"glass"],[625,462,18,76,"glass"],[590,417,120,14,"glass"],
+      [565,387,16,46,"glass"],[615,387,16,46,"glass"],[590,358,100,12,"stone"],[590,329,36,36,"tnt"],
+      [835,462,18,76,"glass"],[905,462,18,76,"glass"],[870,417,120,14,"glass"],
+      [845,387,16,46,"glass"],[895,387,16,46,"glass"],[870,358,100,12,"stone"],
+      [730,482,70,36,"stone"],
+    ],
+    platforms: [[730,352,124,14,"x",28,400,30]],
+    pigs: [[590,481,19],[590,300,15,1],[660,483,17],[730,330,16,1],[730,449,16],[870,481,19],[870,336,15],[925,482,17]] },
+  { name: "황제 사령부", alienHp: 60, wind: 0.04, gravity: 0.92, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black", "red"],
+    blocks: [
+      [558,450,18,100,"stone"],[622,450,18,100,"stone"],[590,393,110,14,"wood"],
+      [562,360,16,52,"glass"],[618,360,16,52,"glass"],[590,368,36,36,"tnt"],[590,328,95,12,"wood"],
+      [698,450,18,100,"stone"],[762,450,18,100,"stone"],[730,393,110,14,"stone"],
+      [702,360,16,52,"glass"],[758,360,16,52,"glass"],[730,368,36,36,"tnt"],[730,328,95,12,"stone"],
+      [730,296,16,52,"stone"],[730,264,95,12,"stone"],
+      [838,450,18,100,"stone"],[902,450,18,100,"stone"],[870,393,110,14,"wood"],
+      [842,360,16,52,"glass"],[898,360,16,52,"glass"],[870,368,36,36,"stone"],[870,328,95,12,"wood"],
+    ],
+    platforms: [[645,285,64,14,"y",16,440,0]],
+    pigs: [[590,482,18],[645,264,15,1],[730,473,27,2],[800,483,17],[870,482,18],[575,306,15,1],[730,242,15,1],[855,306,15],[925,482,17]] },
 ];
+
 
 /* 레벨마다 다른 행성 배경 테마 (레벨 순서와 1:1 대응).
    하늘·성운·별 밀도·먼 행성·달·산 능선·지표면 색을 바꿔 레벨이 바뀔 때마다
@@ -415,7 +622,88 @@ const THEMES = [
     stars: 180, planet: { x: 860, y: 82, r: 48, colors: ["#fde68a", "#f97316", "#431407"], ring: "rgba(253,186,116,.8)" },
     moon: { x: 88, y: 60, r: 24, color: "#e7ddda" }, mountain: "rgba(34,16,42,.94)",
     ground: "#42304a", groundTop: "#5e4668", crater: "rgba(255,120,50,.28)" },
+  { name: "청록 행성", sky: ["#02141a", "#06333d", "#0b5560"], nebula: ["rgba(45,212,191,.18)", "rgba(34,211,238,.14)", "rgba(52,255,190,.08)"],
+    stars: 115, planet: { x: 860, y: 80, r: 38, colors: ["#ccfbf1", "#14b8a6", "#134e4a"], ring: "rgba(153,246,228,.7)" },
+    moon: { x: 88, y: 64, r: 19, color: "#d7f0ec" }, mountain: "rgba(8,52,58,.9)",
+    ground: "#2c5258", groundTop: "#43767e", crater: "rgba(6,36,42,.5)" },
+  { name: "라벤더 행성", sky: ["#100826", "#2c1654", "#472a7d"], nebula: ["rgba(196,181,253,.20)", "rgba(167,139,250,.16)", "rgba(240,171,252,.10)"],
+    stars: 155, planet: { x: 122, y: 84, r: 36, colors: ["#f5f3ff", "#c4b5fd", "#6d28d9"], ring: "rgba(237,233,254,.75)" },
+    moon: { x: 876, y: 62, r: 17, color: "#ece7fb" }, mountain: "rgba(44,24,84,.92)",
+    ground: "#423465", groundTop: "#5f4f8c", crater: "rgba(28,16,56,.5)" },
+  { name: "올리브 행성", sky: ["#101204", "#2a2e0c", "#454d18"], nebula: ["rgba(190,242,100,.14)", "rgba(132,204,22,.14)", "rgba(250,204,21,.08)"],
+    stars: 75, planet: { x: 864, y: 86, r: 40, colors: ["#f7fee7", "#a3e635", "#3f6212"], ring: null },
+    moon: { x: 92, y: 66, r: 20, color: "#eef3d8" }, mountain: "rgba(52,58,22,.92)",
+    ground: "#4c5232", groundTop: "#6c7248", crater: "rgba(34,38,16,.5)" },
+  { name: "폭풍 행성", sky: ["#060b18", "#14233d", "#243a5e"], nebula: ["rgba(125,211,252,.18)", "rgba(96,165,250,.14)", "rgba(196,181,253,.10)"],
+    stars: 95, planet: { x: 856, y: 78, r: 44, colors: ["#e0f2fe", "#38bdf8", "#0c4a6e"], ring: "rgba(186,230,253,.7)" },
+    moon: { x: 86, y: 60, r: 21, color: "#dde9f5" }, mountain: "rgba(24,40,66,.92)",
+    ground: "#374a66", groundTop: "#526a8c", crater: "rgba(18,30,50,.5)" },
+  { name: "모래폭풍 행성", sky: ["#180e04", "#38220c", "#5c3a16"], nebula: ["rgba(251,191,36,.16)", "rgba(245,158,11,.14)", "rgba(248,113,113,.08)"],
+    stars: 60, planet: { x: 118, y: 86, r: 38, colors: ["#fffbeb", "#f59e0b", "#92400e"], ring: null },
+    moon: { x: 880, y: 62, r: 17, color: "#f5e8cc" }, mountain: "rgba(70,46,20,.92)",
+    ground: "#5f4a2e", groundTop: "#826644", crater: "rgba(44,30,14,.5)" },
+  { name: "태풍 행성", sky: ["#031018", "#0a2e3d", "#12495c"], nebula: ["rgba(34,211,238,.20)", "rgba(45,212,191,.16)", "rgba(96,165,250,.12)"],
+    stars: 130, planet: { x: 862, y: 76, r: 42, colors: ["#ecfeff", "#22d3ee", "#155e75"], ring: "rgba(165,243,252,.75)" },
+    moon: { x: 90, y: 64, r: 18, color: "#d9f2f7" }, mountain: "rgba(12,52,68,.92)",
+    ground: "#2e525e", groundTop: "#47747f", crater: "rgba(8,36,46,.5)" },
+  { name: "자석 행성", sky: ["#170510", "#360d24", "#571a38"], nebula: ["rgba(244,114,182,.20)", "rgba(239,68,68,.14)", "rgba(250,204,21,.10)"],
+    stars: 120, planet: { x: 124, y: 82, r: 38, colors: ["#fdf2f8", "#f472b6", "#831843"], ring: "rgba(249,168,212,.7)" },
+    moon: { x: 874, y: 62, r: 17, color: "#f7e0ec" }, mountain: "rgba(66,20,44,.92)",
+    ground: "#583248", groundTop: "#7a4a63", crater: "rgba(40,14,30,.5)" },
+  { name: "철 행성", sky: ["#0c0f14", "#1e2733", "#314152"], nebula: ["rgba(148,163,184,.16)", "rgba(100,116,139,.14)", "rgba(248,113,113,.08)"],
+    stars: 90, planet: { x: 858, y: 84, r: 44, colors: ["#f8fafc", "#94a3b8", "#334155"], ring: "rgba(203,213,225,.65)" },
+    moon: { x: 94, y: 62, r: 20, color: "#e8edf2" }, mountain: "rgba(36,48,62,.92)",
+    ground: "#424e5e", groundTop: "#5e6e82", crater: "rgba(24,32,44,.5)" },
+  { name: "혜성 행성", sky: ["#040a1e", "#0c2148", "#173a75"], nebula: ["rgba(147,197,253,.20)", "rgba(103,232,249,.16)", "rgba(167,139,250,.12)"],
+    stars: 175, planet: { x: 864, y: 74, r: 34, colors: ["#eff6ff", "#60a5fa", "#1e3a8a"], ring: "rgba(191,219,254,.8)" },
+    moon: { x: 84, y: 66, r: 19, color: "#e2ecfa" }, mountain: "rgba(16,38,78,.92)",
+    ground: "#31476e", groundTop: "#48618f", crater: "rgba(12,26,54,.5)" },
+  { name: "요새 행성", sky: ["#10040f", "#2b0a2e", "#47184a"], nebula: ["rgba(232,121,249,.18)", "rgba(168,85,247,.18)", "rgba(249,115,22,.10)"],
+    stars: 165, planet: { x: 858, y: 80, r: 48, colors: ["#fae8ff", "#d946ef", "#701a75"], ring: "rgba(240,171,252,.8)" },
+    moon: { x: 88, y: 60, r: 23, color: "#f0e2f2" }, mountain: "rgba(48,18,56,.94)",
+    ground: "#4a3152", groundTop: "#684873", crater: "rgba(255,150,80,.25)" },
+  { name: "네온 행성", sky: ["#0b0218", "#22064a", "#3b0f6e"], nebula: ["rgba(34,255,220,.18)", "rgba(255,45,200,.16)", "rgba(120,90,255,.14)"],
+    stars: 160, planet: { x: 862, y: 78, r: 38, colors: ["#d9fff7", "#22e6c8", "#065f56"], ring: "rgba(255,120,230,.7)" },
+    moon: { x: 88, y: 62, r: 18, color: "#e6dcff" }, mountain: "rgba(34,10,66,.92)",
+    ground: "#35245c", groundTop: "#513d82", crater: "rgba(20,8,44,.5)" },
+  { name: "흑요석 행성", sky: ["#050507", "#12121c", "#22222f"], nebula: ["rgba(148,163,184,.14)", "rgba(100,116,139,.12)", "rgba(248,113,113,.08)"],
+    stars: 185, planet: { x: 118, y: 84, r: 36, colors: ["#e2e8f0", "#64748b", "#0f172a"], ring: "rgba(203,213,225,.55)" },
+    moon: { x: 878, y: 60, r: 16, color: "#e8edf2" }, mountain: "rgba(18,18,28,.95)",
+    ground: "#2c2c38", groundTop: "#454554", crater: "rgba(10,10,16,.55)" },
+  { name: "루비 행성", sky: ["#18030a", "#38071a", "#5c0f2c"], nebula: ["rgba(244,63,94,.22)", "rgba(190,18,60,.16)", "rgba(251,146,60,.08)"],
+    stars: 110, planet: { x: 864, y: 80, r: 42, colors: ["#ffe4e6", "#f43f5e", "#881337"], ring: "rgba(253,164,175,.7)" },
+    moon: { x: 90, y: 64, r: 19, color: "#fbe3e8" }, mountain: "rgba(66,12,34,.92)",
+    ground: "#55263a", groundTop: "#77445c", crater: "rgba(42,10,24,.5)" },
+  { name: "사파이어 행성", sky: ["#02061f", "#071a4d", "#0d2f7d"], nebula: ["rgba(59,130,246,.24)", "rgba(34,211,238,.14)", "rgba(147,197,253,.12)"],
+    stars: 150, planet: { x: 122, y: 82, r: 38, colors: ["#dbeafe", "#3b82f6", "#172554"], ring: "rgba(147,197,253,.8)" },
+    moon: { x: 876, y: 62, r: 17, color: "#dbe7f7" }, mountain: "rgba(10,28,76,.92)",
+    ground: "#2c3f72", groundTop: "#435c96", crater: "rgba(8,18,50,.5)" },
+  { name: "토파즈 행성", sky: ["#160e02", "#332006", "#54360e"], nebula: ["rgba(245,158,11,.18)", "rgba(251,191,36,.14)", "rgba(249,115,22,.10)"],
+    stars: 70, planet: { x: 858, y: 84, r: 44, colors: ["#fef3c7", "#f59e0b", "#92400e"], ring: null },
+    moon: { x: 92, y: 64, r: 20, color: "#f5e8cc" }, mountain: "rgba(70,46,16,.92)",
+    ground: "#5c482c", groundTop: "#7f6544", crater: "rgba(44,30,12,.5)" },
+  { name: "진주 행성", sky: ["#10121e", "#23263e", "#39405e"], nebula: ["rgba(226,232,255,.16)", "rgba(249,213,229,.14)", "rgba(165,243,252,.10)"],
+    stars: 90, planet: { x: 860, y: 80, r: 40, colors: ["#ffffff", "#e2e8f0", "#94a3b8"], ring: "rgba(255,255,255,.7)" },
+    moon: { x: 88, y: 60, r: 22, color: "#f8fafc" }, mountain: "rgba(36,40,64,.9)",
+    ground: "#46506e", groundTop: "#66749a", crater: "rgba(24,28,48,.5)" },
+  { name: "오팔 행성", sky: ["#071418", "#0f3038", "#18505c"], nebula: ["rgba(94,234,212,.18)", "rgba(240,171,252,.14)", "rgba(147,197,253,.14)"],
+    stars: 135, planet: { x: 124, y: 84, r: 36, colors: ["#f0fdfa", "#5eead4", "#0f766e"], ring: "rgba(153,246,228,.75)" },
+    moon: { x: 874, y: 62, r: 17, color: "#e2f5f1" }, mountain: "rgba(14,54,62,.92)",
+    ground: "#2e545c", groundTop: "#47767f", crater: "rgba(8,36,42,.5)" },
+  { name: "가넷 행성", sky: ["#140208", "#2e0516", "#4d0a26"], nebula: ["rgba(225,29,72,.20)", "rgba(159,18,57,.16)", "rgba(251,113,133,.10)"],
+    stars: 125, planet: { x: 862, y: 78, r: 40, colors: ["#ffe4e6", "#e11d48", "#4c0519"], ring: "rgba(253,164,175,.65)" },
+    moon: { x: 90, y: 66, r: 18, color: "#f7dde4" }, mountain: "rgba(56,10,30,.94)",
+    ground: "#4e2638", groundTop: "#6d4258", crater: "rgba(36,8,20,.5)" },
+  { name: "월장석 행성", sky: ["#0a0e24", "#1a2148", "#2b3670"], nebula: ["rgba(165,180,252,.20)", "rgba(199,210,254,.14)", "rgba(125,211,252,.10)"],
+    stars: 170, planet: { x: 858, y: 76, r: 36, colors: ["#eef2ff", "#a5b4fc", "#3730a3"], ring: "rgba(199,210,254,.8)" },
+    moon: { x: 86, y: 58, r: 24, color: "#eef0ff" }, mountain: "rgba(28,34,72,.92)",
+    ground: "#39436e", groundTop: "#525f94", crater: "rgba(18,22,48,.5)" },
+  { name: "황제 행성", sky: ["#0d0208", "#2b0618", "#4d0f2e"], nebula: ["rgba(250,204,21,.16)", "rgba(232,121,249,.18)", "rgba(249,115,22,.12)"],
+    stars: 190, planet: { x: 856, y: 80, r: 52, colors: ["#fef9c3", "#eab308", "#713f12"], ring: "rgba(253,224,71,.85)" },
+    moon: { x: 88, y: 60, r: 23, color: "#f5ecd2" }, mountain: "rgba(52,14,34,.95)",
+    ground: "#4c2c40", groundTop: "#6e4760", crater: "rgba(255,190,80,.28)" },
 ];
+
 function currentTheme() { return THEMES[levelIdx % THEMES.length]; }
 /* 레벨별 중력 배율: 11레벨부터 등장. Matter 중력과 궤적 미리보기가 같은 값을 쓴다. */
 function levelGravity(idx = levelIdx) {
@@ -426,8 +714,20 @@ function gravityLabel(idx = levelIdx) {
   const g = levelGravity(idx);
   return g < 0.95 ? " · 🌙 저중력" : g > 1.05 ? " · 🪐 고중력" : "";
 }
+/* 레벨별 바람: 24레벨부터 등장. 양수=순풍(오른쪽), 음수=역풍(왼쪽).
+   발사체에만 수평 가속도를 주고, 궤적 미리보기도 같은 값을 쓴다. */
+function levelWind(idx = levelIdx) {
+  const w = LEVELS[idx] && LEVELS[idx].wind;
+  return typeof w === "number" ? w : 0;
+}
+function windLabel(idx = levelIdx) {
+  const w = levelWind(idx);
+  if (!w) return "";
+  const strength = Math.abs(w) >= 0.06 ? "강한 " : "";
+  return w > 0 ? ` · 💨 ${strength}순풍 →` : ` · 💨 ${strength}역풍 ←`;
+}
 
-let levelIdx = 0, score = 0, levelStartScore = 0, queue = [], blocks = [], pigs = [],
+let levelIdx = 0, score = 0, levelStartScore = 0, queue = [], blocks = [], pigs = [], platforms = [], platformTime = 0,
     projectiles = [], particles = [], floaters = [],
     aiming = null, flying = null, state = "aim", settleTimer = 0,
     shake = 0, starField = [], camX = 0, banner = null;
@@ -498,7 +798,7 @@ function scoreBeforeLevel(idx) {
    예) 레벨 1(외계인 3명): 5,500점 2개, 8,000점 3개.
    장비를 아낄수록 보너스(개당 2,000)가 커서 별이 오른다. */
 function starThresholds(idx) {
-  const pigScore = LEVELS[idx].pigs.length * PIG_SCORE;
+  const pigScore = LEVELS[idx].pigs.reduce((sum, pg) => sum + (pg[3] === 2 ? BOSS_SCORE : PIG_SCORE), 0);
   return { two: pigScore + 2500, three: pigScore + 5000 };
 }
 function starsForScore(idx, levelScore) {
@@ -597,7 +897,7 @@ const MUSIC_CHORDS = [
 ];
 const MUSIC_NOTES = [440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50]; /* A 단조 펜타토닉 */
 /* 레벨 구간별 음악 분위기: 1~10 기존 앰비언트, 11~15 밝고 가볍게(빠른 벨),
-   16~20 긴장감 있는 단조 진행(느리고 낮은 벨). 볼륨·토글 연동은 그대로다.
+   16~20 긴장감 있는 단조 진행(느리고 낮은 벨), 21~30 모험 구간, 31~40 최종 결전 구간. 볼륨·토글 연동은 그대로다.
    구간 전환은 다음 코드/벨 예약 시점에 자동 반영된다. */
 const MUSIC_ZONES = [
   { chords: MUSIC_CHORDS, notes: MUSIC_NOTES, padDur: 9, bellMin: 1500, bellVar: 2300, bellVol: 0.13 },
@@ -611,8 +911,18 @@ const MUSIC_ZONES = [
       [98.00, 146.83, 233.08, 349.23], [55.00, 110.00, 164.81, 293.66]],
     notes: [293.66, 349.23, 440.00, 523.25, 587.33, 698.46],
     padDur: 10.5, bellMin: 2100, bellVar: 2600, bellVol: 0.11 },
+  { chords: [ /* Em9 - Cmaj7 - Gadd9 - Dadd9 (21~30 모험 구간) */
+      [82.41, 164.81, 246.94, 440.00], [130.81, 196.00, 246.94, 329.63],
+      [98.00, 196.00, 293.66, 440.00], [73.42, 146.83, 220.00, 329.63]],
+    notes: [493.88, 587.33, 659.25, 783.99, 880.00, 987.77],
+    padDur: 8.2, bellMin: 1250, bellVar: 1900, bellVol: 0.12 },
+  { chords: [ /* Am9 - Fmaj7 - Dm9 - E7sus (31~40 최종 결전: 낮고 긴장감 있게) */
+      [55.00, 110.00, 164.81, 261.63], [43.65, 87.31, 130.81, 220.00],
+      [73.42, 110.00, 146.83, 261.63], [41.20, 82.41, 123.47, 220.00]],
+    notes: [329.63, 392.00, 440.00, 523.25, 659.25],
+    padDur: 10, bellMin: 2000, bellVar: 2600, bellVol: 0.11 },
 ];
-function musicZoneIndex() { return levelIdx >= 15 ? 2 : levelIdx >= 10 ? 1 : 0; }
+function musicZoneIndex() { return levelIdx >= 30 ? 4 : levelIdx >= 20 ? 3 : levelIdx >= 15 ? 2 : levelIdx >= 10 ? 1 : 0; }
 function musicZone() { return MUSIC_ZONES[musicZoneIndex()]; }
 let musicPlaying = false, musicWanted = false, musicChordIdx = 0;
 let musicMaster = null, musicFilter = null, musicEcho = null;
@@ -731,7 +1041,8 @@ document.addEventListener("visibilitychange", () => {
 /* ---------- 레벨 + Matter.js 물리 세계 ---------- */
 let engine = null, world = null;
 let pendingExplosions = []; /* {x,y,radius,dmg,delay} 스텝 단위 지연(솔버 검증 가능하게 setTimeout 대신) */
-let pendingAbility = null;  /* {delay} 자동 능력 발동 예약(솔버/테스트용) */
+let pendingAbility = null;
+let magnetField = null; /* {craft, steps} 자석 폭탄 끌어당기기 진행 상태 */  /* {delay} 자동 능력 발동 예약(솔버/테스트용) */
 let flySteps = 0, settleCount = 0, quietSteps = 0;
 /* 충돌 카테고리: 오른쪽 벽은 외계인·블록만 막고 발사체는 통과시킨다 */
 const CAT_WALL = 0x0002, CAT_ALIEN = 0x0004, CAT_BLOCK = 0x0008, CAT_CRAFT = 0x0010;
@@ -746,6 +1057,7 @@ function syncAll() {
   for (const b of blocks) syncEntity(b);
   for (const pig of pigs) syncEntity(pig);
   for (const pr of projectiles) syncEntity(pr);
+  for (const pf of platforms) syncEntity(pf);
 }
 function loadLevel(idx) {
   const lv = LEVELS[idx];
@@ -781,28 +1093,45 @@ function loadLevel(idx) {
     Matter.Composite.add(world, body);
     return ent;
   });
-  pigs = lv.pigs.map(([x, y, r, shield]) => { /* shield=1이면 보호막 외계인(11레벨부터) */
+  /* 움직이는 플랫폼: 정적 바디를 사인파로 천천히 이동시키는 운동학적 발판.
+     외계인·구조물이 그 위에 얹히고, 발사체도 부딪힌다. 파괴되지 않는다. */
+  platformTime = 0;
+  platforms = (lv.platforms || []).map(([x, y, w, h, axis, amp, period, phase]) => {
+    const body = Matter.Bodies.rectangle(x, y, w, h, {
+      isStatic: true, friction: 0.95, frictionStatic: 1.6, restitution: 0, label: "platform",
+      collisionFilter: { category: CAT_BLOCK },
+    });
+    const ent = { x, y, baseX: x, baseY: y, w, h, axis, amp, period, phase: phase || 0,
+                  vx: 0, vy: 0, angle: 0, av: 0, dead: false, body };
+    body.plugin.ent = ent; body.plugin.kind = "platform";
+    Matter.Composite.add(world, body);
+    return ent;
+  });
+  pigs = lv.pigs.map(([x, y, r, shield]) => { /* shield=1 보호막 외계인, 2 사령관 외계인(보스) */
+    const boss = shield === 2;
     const body = Matter.Bodies.circle(x, y, r, {
       density: 0.0013, friction: 0.85, frictionStatic: 1.2, frictionAir: 0.03, restitution: 0.18, label: "alien",
       collisionFilter: { category: CAT_ALIEN },
     });
     Matter.Body.setInertia(body, Infinity); /* 굴러가지 않게: 항상 똑바로 서 있는 외계인 */
-    const ent = { x, y, r, hp: lv.alienHp || 40, maxHp: lv.alienHp || 40,
+    const hp = Math.round((lv.alienHp || 40) * (boss ? 2.5 : 1));
+    const ent = { x, y, r, hp, maxHp: hp, boss,
                   vx: 0, vy: 0, angle: 0, av: 0, dead: false, body,
                   blink: Math.random() * 200, hop: 0, lastDmgStep: -99, outsideSteps: 0,
-                  shieldHp: shield ? 35 : 0, shieldMax: shield ? 35 : 0, shieldFxStep: -99 };
+                  shieldHp: boss ? 60 : shield ? 35 : 0, shieldMax: boss ? 60 : shield ? 35 : 0, shieldFxStep: -99 };
     body.plugin.ent = ent; body.plugin.kind = "alien";
     Matter.Composite.add(world, body);
     return ent;
   });
   Matter.Events.on(engine, "collisionStart", onCollisions);
   projectiles = []; particles = []; floaters = []; rings = []; taunt = null;
-  pendingExplosions = []; pendingAbility = null; flySteps = 0; settleCount = 0; quietSteps = 0;
+  pendingExplosions = []; pendingAbility = null; magnetField = null; flySteps = 0; settleCount = 0; quietSteps = 0;
   flying = null; aiming = null; state = "aim"; settleTimer = 0;
   document.getElementById("overlay").classList.add("hidden");
   camX = 0;
   banner = { text: "레벨 " + (idx + 1) + (lv.name ? " · " + lv.name : ""),
-             sub: "🪐 " + THEMES[idx % THEMES.length].name + gravityLabel(idx), life: 110 };
+             sub: "🪐 " + THEMES[idx % THEMES.length].name + gravityLabel(idx) + windLabel(idx) +
+               (lv.pigs.some(pg => pg[3] === 2) ? " · 👑 사령관 등장!" : ""), life: 110 };
   updateHud();
 }
 function updateHud() {
@@ -926,8 +1255,9 @@ function damagePig(pig, dmg) {
   pig.hp -= dmg;
   if (pig.hp <= 0) {
     pig.dead = true;
-    addScore(PIG_SCORE, pig.x, pig.y - 24);
-    burst(pig.x, pig.y, "#b388ff", 24, 4.5);
+    addScore(pig.boss ? BOSS_SCORE : PIG_SCORE, pig.x, pig.y - 24);
+    if (pig.boss) floaters.push({ x: pig.x, y: pig.y - pig.r - 30, text: "👑 사령관 처치!", life: 80 });
+    burst(pig.x, pig.y, pig.boss ? "#ffd54a" : "#b388ff", pig.boss ? 44 : 24, 4.5);
     beep(700, 0.3, "sine", 0.4, 500);
     removeBody(pig);
   }
@@ -945,7 +1275,7 @@ function defeatAlienOutOfBounds(pig) {
   const ex = Math.min(W - 42, Math.max(42, pig.x));
   const ey = Math.min(H - 42, Math.max(42, pig.y));
   floaters.push({ x: ex, y: ey - 26, text: "우주 밖으로!", life: 64 });
-  addScore(PIG_SCORE, ex, ey - 6);
+  addScore(pig.boss ? BOSS_SCORE : PIG_SCORE, ex, ey - 6);
   burst(ex, ey, "#ffe082", 22, 4.2);
   burst(ex, ey, "#b388ff", 14, 3.2);
   beep(700, 0.3, "sine", 0.4, 500);
@@ -1017,6 +1347,14 @@ function useAbility() {
   } else if (p.type === "black") {
     explode(p.x, p.y, 104, 138);
     killProjectile(p);
+  } else if (p.type === "magnet") {
+    /* 자석 폭탄: 약 0.4초간 주변 블록·외계인을 끌어당긴 뒤 폭발한다.
+       끌어당기는 동안 자석 자체는 천천히 떠 있어 구조물이 모인다. */
+    magnetField = { craft: p, steps: 24 };
+    Matter.Body.setVelocity(p.body, { x: p.vx * 0.25, y: Math.min(p.vy * 0.25, 0.5) });
+    shockRing(p.x, p.y, 180, "rgba(255,213,74,.85)");
+    floaters.push({ x: p.x, y: p.y - 30, text: "🧲 끌어당기기!", life: 46 });
+    sfxAbility(); beep(520, 0.35, "sine", 0.3, 420);
   }
 }
 function killProjectile(p) {
@@ -1058,25 +1396,25 @@ function handleHit(self, other, rel) {
         damageBlock(blk, rel * 6.2 * spec.power * mult);
         sfxImpact(rel / 6);
       }
-      if (ent.type === "black" && !ent.abilityUsed && rel > 3.2) {
+      if ((ent.type === "black" || ent.type === "magnet") && !ent.abilityUsed && rel > 3.2) {
         ent.abilityUsed = true;
         syncEntity(ent);
-        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: ent.type === "magnet" ? 100 : 112, dmg: ent.type === "magnet" ? 112 : 138, delay: 1 });
         killProjectile(ent);
       }
     } else if (oKind === "alien") {
       const pig = other.plugin.ent;
       if (pig && !pig.dead) damagePig(pig, rel * 7 * spec.power + 10);
-      if (ent.type === "black" && !ent.abilityUsed) {
+      if ((ent.type === "black" || ent.type === "magnet") && !ent.abilityUsed) {
         ent.abilityUsed = true;
         syncEntity(ent);
-        pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
+        pendingExplosions.push({ x: ent.x, y: ent.y, radius: ent.type === "magnet" ? 100 : 112, dmg: ent.type === "magnet" ? 112 : 138, delay: 1 });
         killProjectile(ent);
       }
-    } else if (other.label === "ground" && ent.type === "black" && !ent.abilityUsed && rel > 6.5) {
+    } else if (other.label === "ground" && (ent.type === "black" || ent.type === "magnet") && !ent.abilityUsed && rel > 6.5) {
       ent.abilityUsed = true;
       syncEntity(ent);
-      pendingExplosions.push({ x: ent.x, y: ent.y, radius: 112, dmg: 138, delay: 1 });
+      pendingExplosions.push({ x: ent.x, y: ent.y, radius: ent.type === "magnet" ? 100 : 112, dmg: ent.type === "magnet" ? 112 : 138, delay: 1 });
       killProjectile(ent);
     }
   } else if (kind === "alien") {
@@ -1114,7 +1452,44 @@ function step() {
   for (const ex of due) explode(ex.x, ex.y, ex.radius, ex.dmg);
   if (pendingAbility && --pendingAbility.delay <= 0) { pendingAbility = null; useAbility(); }
 
-  if (engine && screen === "game") Matter.Engine.update(engine, 1000 / 60);
+  if (engine && screen === "game") {
+    /* 움직이는 플랫폼: 사인파 위치로 이동(속도 반영해 위에 얹힌 물체가 따라오게) */
+    platformTime++;
+    for (const pf of platforms) {
+      const off = Math.sin((platformTime + pf.phase) / pf.period * Math.PI * 2) * pf.amp;
+      const nx = pf.axis === "x" ? pf.baseX + off : pf.baseX;
+      const ny = pf.axis === "y" ? pf.baseY + off : pf.baseY;
+      Matter.Body.setPosition(pf.body, { x: nx, y: ny }, true);
+    }
+    /* 바람: 발사체에만 수평 가속도(궤적 미리보기와 동일) */
+    const wind = levelWind();
+    if (wind) for (const p of projectiles) if (!p.dead && p.body)
+      Matter.Body.setVelocity(p.body, { x: p.body.velocity.x + wind, y: p.body.velocity.y });
+    /* 자석 폭탄 끌어당기기 */
+    if (magnetField) {
+      const c = magnetField.craft;
+      if (c.dead || !c.body) magnetField = null;
+      else {
+        syncEntity(c);
+        for (const e of [...blocks, ...pigs]) {
+          if (e.dead || !e.body) continue;
+          syncEntity(e);
+          const dx = c.x - e.x, dy = c.y - e.y, d = Math.hypot(dx, dy);
+          if (d > 24 && d < 185) {
+            const pull = 0.55 * (1 - d / 220) / Math.sqrt(Math.max(0.7, e.body.mass));
+            Matter.Body.setVelocity(e.body, { x: e.body.velocity.x + dx / d * pull,
+                                              y: e.body.velocity.y + dy / d * pull - 0.05 });
+          }
+        }
+        if (--magnetField.steps <= 0) {
+          magnetField = null;
+          explode(c.x, c.y, 104, 118);
+          killProjectile(c);
+        }
+      }
+    }
+    Matter.Engine.update(engine, 1000 / 60);
+  }
   syncAll();
   cleanupOutOfBounds(); /* 벽을 뚫고 나간 외계인 처치 + 화면 밖 블록 제거 */
 
@@ -1285,6 +1660,25 @@ function drawCraft(x, y, type, angle = 0) {
       ctx.fillStyle = i === lit ? "#fff59d" : "#4dd0e1";
       ctx.beginPath(); ctx.arc((i - 1) * r * 0.62, r * 0.3, r * 0.14, 0, Math.PI * 2); ctx.fill();
     }
+  } else if (type === "magnet") {
+    /* 자석 폭탄: 말굽자석 + 금색 코어 */
+    drawFlame(-r * 1.0, 0, r * 0.9, r * 0.55);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#c62828"; ctx.lineWidth = r * 0.52;
+    ctx.beginPath(); ctx.arc(r * 0.08, 0, r * 0.72, Math.PI * 0.42, Math.PI * 1.58); ctx.stroke();
+    ctx.strokeStyle = "#eceff1"; ctx.lineWidth = r * 0.54;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.62, side * r * 0.68); ctx.lineTo(r * 1.02, side * r * 0.68); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(60,10,10,.55)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(r * 0.08, 0, r * 0.99, Math.PI * 0.45, Math.PI * 1.55); ctx.stroke();
+    ctx.beginPath(); ctx.arc(r * 0.08, 0, r * 0.45, Math.PI * 0.45, Math.PI * 1.55); ctx.stroke();
+    const pulse = 0.55 + Math.sin(performance.now() / 150) * 0.3;
+    ctx.fillStyle = `rgba(255,213,74,${pulse})`;
+    ctx.beginPath(); ctx.arc(r * 0.05, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,213,74,.8)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(r * 0.05, 0, r * 0.44, 0, Math.PI * 2); ctx.stroke();
   } else if (type === "black") {
     /* 반물질 위성: 태양광 패널 + 보라 코어 */
     ctx.fillStyle = "#283593";
@@ -1408,7 +1802,8 @@ function drawAlien(p) {
     ctx.beginPath(); ctx.arc(side * r * 0.8, -r * 1.34, r * 0.15, 0, Math.PI * 2); ctx.fill();
   }
   const body = ctx.createRadialGradient(-r * 0.35, -r * 0.45, r * 0.2, 0, 0, r * 1.2);
-  body.addColorStop(0, "#d1c4e9"); body.addColorStop(0.45, "#9575cd"); body.addColorStop(1, "#5e35b1");
+  if (p.boss) { body.addColorStop(0, "#f3e5f5"); body.addColorStop(0.45, "#ab47bc"); body.addColorStop(1, "#6a1b9a"); }
+  else { body.addColorStop(0, "#d1c4e9"); body.addColorStop(0.45, "#9575cd"); body.addColorStop(1, "#5e35b1"); }
   ctx.fillStyle = body;
   ctx.beginPath(); ctx.ellipse(0, 0, r * 0.92, r * 1.02, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = "rgba(28,8,64,.85)"; ctx.lineWidth = 2.4; ctx.stroke();
@@ -1454,6 +1849,22 @@ function drawAlien(p) {
     ctx.strokeStyle = "#311b92"; ctx.lineWidth = 2; /* 입 */
     ctx.beginPath(); ctx.arc(0, r * 0.38, r * 0.26, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
   }
+  if (p.boss) { /* 사령관 왕관 + 체력바(보호막 포함) */
+    ctx.fillStyle = "#ffd54a"; ctx.strokeStyle = "#b8860b"; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.55, -r * 0.92); ctx.lineTo(-r * 0.55, -r * 1.28); ctx.lineTo(-r * 0.28, -r * 1.05);
+    ctx.lineTo(0, -r * 1.42); ctx.lineTo(r * 0.28, -r * 1.05); ctx.lineTo(r * 0.55, -r * 1.28);
+    ctx.lineTo(r * 0.55, -r * 0.92); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#e53935";
+    ctx.beginPath(); ctx.arc(0, -r * 1.08, r * 0.09, 0, Math.PI * 2); ctx.fill();
+    const total = p.maxHp + p.shieldMax, left = Math.max(0, p.hp) + Math.max(0, p.shieldHp);
+    if (left < total) {
+      const bw = r * 2.1, bx = -bw / 2, by = -r * 1.78;
+      ctx.fillStyle = "rgba(10,8,30,.75)"; ctx.fillRect(bx, by, bw, 7);
+      ctx.fillStyle = p.shieldHp > 0 ? "#4dd0e1" : "#ef5350";
+      ctx.fillRect(bx + 1, by + 1, (bw - 2) * (left / total), 5);
+    }
+  }
   if (p.shieldHp > 0) { /* 보호막: 청록 링 + 회전하는 조각. 남은 양만큼 진하게 */
     const ratio = p.shieldHp / p.shieldMax;
     ctx.strokeStyle = `rgba(77,208,225,${0.35 + ratio * 0.55})`;
@@ -1494,9 +1905,10 @@ function computeTrajectory(type, bx, by) {
   let end = null, lastX = px, lastY = py, carry = 0;
   for (let i = 0; i < 600; i++) {
     const prevX = px, prevY = py;
-    px += vx; py += vy; vy += GRAV * levelGravity(); /* 레벨별 중력과 동일하게 */
+    px += vx; py += vy; vx += levelWind(); vy += GRAV * levelGravity(); /* 바람·중력과 동일하게 */
     if (py + r > GROUND) { end = { x: px, y: GROUND - r, r }; }
     else if (blocks.some(b => !b.dead && circleRotatedRectHit(px, py, r, b)) ||
+             platforms.some(pf => circleRotatedRectHit(px, py, r, pf)) ||
              pigs.some(pg => !pg.dead && Math.hypot(px - pg.x, py - pg.y) < r + pg.r)) {
       end = { x: px, y: py, r };
     }
@@ -1603,6 +2015,25 @@ function drawBlock(b) {
     if (ratio < 0.35) { ctx.moveTo(b.w / 3, -b.h / 2); ctx.lineTo(b.w / 6, b.h / 4); }
     ctx.stroke();
   }
+  ctx.restore();
+}
+function drawPlatform(pf) {
+  ctx.save(); ctx.translate(pf.x, pf.y);
+  const grad = ctx.createLinearGradient(0, -pf.h / 2, 0, pf.h / 2);
+  grad.addColorStop(0, "#80deea"); grad.addColorStop(0.4, "#26a69a"); grad.addColorStop(1, "#00695c");
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = "#b2fff2"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(-pf.w / 2, -pf.h / 2, pf.w, pf.h, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.5)";
+  ctx.fillRect(-pf.w / 2 + 4, -pf.h / 2 + 2, pf.w - 8, 3);
+  const lit = Math.floor(performance.now() / 300) % 3;
+  for (let i = 0; i < 5; i++) {
+    ctx.fillStyle = i % 3 === lit ? "#fff59d" : "#004d40";
+    ctx.beginPath(); ctx.arc(-pf.w / 2 + 14 + i * (pf.w - 28) / 4, 1, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(178,255,242,.85)";
+  ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(pf.axis === "x" ? "↔" : "↕", 0, -pf.h / 2 - 9);
   ctx.restore();
 }
 function draw() {
@@ -1759,8 +2190,23 @@ function draw() {
   for (const p of pigs) if (!p.dead) {
     ctx.beginPath(); ctx.ellipse(p.x, GROUND + 7, p.r * 0.9, 6, 0, 0, Math.PI * 2); ctx.fill();
   }
+  for (const pf of platforms) drawPlatform(pf);
   for (const b of blocks) if (!b.dead) drawBlock(b);
   for (const p of pigs) if (!p.dead) drawAlien(p);
+  /* 바람 표시: 바람 방향으로 흐르는 옅은 줄무늬 */
+  const windNow = levelWind();
+  if (windNow) {
+    ctx.strokeStyle = "rgba(200,235,255,.4)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    const dir = windNow > 0 ? 1 : -1, speed = Math.abs(windNow) * 900;
+    for (let i = 0; i < 9; i++) {
+      const wy = 70 + i * 48;
+      const wx = ((i * 173 + now / 1000 * speed * dir) % (W + 160) + W + 160) % (W + 160) - 80;
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + dir * 34, wy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(wx + dir * 34, wy);
+      ctx.lineTo(wx + dir * 26, wy - 4); ctx.moveTo(wx + dir * 34, wy);
+      ctx.lineTo(wx + dir * 26, wy + 4); ctx.stroke();
+    }
+  }
 
   for (const pt of aimPts) {
     ctx.beginPath(); ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
@@ -2097,7 +2543,7 @@ function serializeState() {
   syncAll();
   const pack = e => ({ x: e.x, y: e.y, angle: e.angle || 0, vx: e.vx || 0, vy: e.vy || 0,
                        av: e.av || 0, hp: e.hp, dead: e.dead, shieldHp: e.shieldHp || 0 });
-  return JSON.stringify({ levelIdx, queue: [...queue], score, levelStartScore,
+  return JSON.stringify({ levelIdx, queue: [...queue], score, levelStartScore, platformTime,
     blocks: blocks.map(pack), pigs: pigs.map(pack) });
 }
 function restoreState(json) {
@@ -2115,12 +2561,15 @@ function restoreState(json) {
   pigs.forEach((pg, i) => { apply(pg, st.pigs[i]); pg.outsideSteps = 0;
                             if (st.pigs[i].shieldHp != null) pg.shieldHp = st.pigs[i].shieldHp; });
   queue = [...st.queue]; score = st.score; levelStartScore = st.levelStartScore;
+  platformTime = st.platformTime || 0;
+  for (const pf of platforms) { const off = Math.sin((platformTime + pf.phase) / pf.period * Math.PI * 2) * pf.amp;
+    Matter.Body.setPosition(pf.body, { x: pf.axis === 'x' ? pf.baseX + off : pf.baseX, y: pf.axis === 'y' ? pf.baseY + off : pf.baseY }); }
   state = "aim"; flying = null; projectiles = [];
   syncAll(); updateHud();
 }
 if (typeof window !== "undefined") {
   window.SpaceGame = {
-    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, musicZoneIndex, computeStageSize, isPhoneLandscape, computeTrajectory,
+    LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, levelWind, musicZoneIndex, computeStageSize, isPhoneLandscape, computeTrajectory,
     startLevel, loadLevel, serializeState, restoreState,
     launchWithAbility(dx, dy, abilityDelay = -1) {
       const p = launch(dx, dy);
@@ -2142,6 +2591,9 @@ if (typeof window !== "undefined") {
     get queue() { return [...queue]; },
     get projectiles() { syncAll(); return projectiles.map(p => ({ type: p.type, x: p.x, y: p.y, vx: p.vx, vy: p.vy, age: p.age, rest: p.rest, dead: !!p.dead, firstHitAge: p.firstHitAge, blastAge: p.blastAge })); },
     get pendingExplosions() { return pendingExplosions.length; },
+    get aliens() { syncAll(); return pigs.map(pg => ({ x: pg.x, y: pg.y, r: pg.r, hp: pg.hp, maxHp: pg.maxHp, shieldHp: pg.shieldHp, boss: !!pg.boss, dead: pg.dead })); },
+    get platforms() { syncAll(); return platforms.map(pf => ({ x: pf.x, y: pf.y, axis: pf.axis })); },
+    get magnetActive() { return !!magnetField; },
     get particles() { return particles.length; },
     get score() { return score; },
     aliveAliens() { return pigs.filter(pg => !pg.dead).length; },

@@ -43,7 +43,7 @@ footer{flex:0 0 auto;width:min(1600px,100%);margin-top:6px;color:#a9c2e4;font-si
 .menuButtons{display:flex;flex-direction:column;gap:10px;min-width:min(300px,78vw)}
 .menuButtons button{padding:12px 20px;font-size:17px}
 .backBtn{margin-top:16px;padding:10px 22px}
-#levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px} /* 20레벨: 5열x4행, 패널 스크롤 */
+#levelGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px} /* 40레벨: 5열x8행, 패널 스크롤 */
 .levelCard{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 6px;border-radius:12px;background:#24406b;border:1px solid #3d619c;color:#fff;cursor:pointer;min-height:84px}
 .levelCard:hover:not(:disabled){background:#2e5290}
 .levelCard:disabled{opacity:.45;cursor:not-allowed}
