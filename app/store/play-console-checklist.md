@@ -4,6 +4,21 @@
 > 표기 구분: **[확인]** = 2026-12-31 웹 검색으로 확인한 사실, **[제안/추정]** = 예상 답변·권장 순서·추정치. 제출 직전 Play Console 화면 안내와 재대조할 것.
 > 전제: 개발자는 개인(한국), 광고·인앱 결제·계정·개인정보 수집 없음, 오프라인 플레이.
 
+## 현재 상태 (2026-12-31 갱신)
+
+- [x] 디버그 APK 실기기 확인 완료
+- [x] 패키지 이름 확정: `com.ramiuss.spaceexpedition` (appId), targetSdk 36
+- [x] 개인정보처리방침 게시: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html (시행일 2026-12-31, 수집 없음 명시)
+  - [ ] 개발자 이름 확정 후 게시본 반영 (현재 "개발자"로 표기)
+  - [ ] 문의 이메일 확정 후 게시본의 `〈문의 이메일 주소〉` 교체 — Play 제출 전 필수
+- [x] 릴리스 서명 설정 준비: `app/android/app/build.gradle`에 환경변수(`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) 기반 signingConfigs.release 추가. 환경변수가 없으면 디버그 빌드에 영향 없음. `bundleRelease`로 AAB 생성 가능
+- [x] 출시 워크플로 파일 준비: `app/store/android-release-workflow.yml` (로컬 `.github/workflows/android-release.yml` 사본 동일)
+  - [ ] **웹에서 워크플로 추가 필요**: GitHub App에 workflows 권한이 없어 자동 푸시 불가(403). 저장소 웹 UI에서 `.github/workflows/android-release.yml`로 내용 붙여넣어 커밋 (디버그 워크플로 `android-debug.yml`은 이미 웹으로 main에 추가됨)
+- [x] 서명 키 가이드 작성: `app/store/signing-key-guide.md`
+  - [ ] 업로드 키 비밀번호·보관 장소 결정 후 키 생성 (아직 만들지 않음), GitHub Secrets 4개 등록 (`ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`)
+- 그래픽: 아이콘 512×512 있음 (`space-app/resources/icon-512.png`). 피처 그래픽 1024×500과 스크린샷은 제작 중/미완료 — 완료 여부 확인 필요
+- [ ] Play 개발자 계정 등록 (25달러, 신원·기기 확인) — 아직 시작 전
+
 ## 0. 전체 순서 한눈에
 
 1. 개발자 계정 등록 (25달러, 신원 확인, 기기 확인)
@@ -32,19 +47,20 @@
 - [확인] 신규 앱은 **Android App Bundle(.aab)** 형식으로만 업로드 가능 (APK 직접 업로드 불가, 2021년 8월부터).
 - [확인] Play App Signing이 신규 앱에 자동 적용된다: 실제 앱 서명 키는 Google이 보관·관리하고, 개발자는 **업로드 키**로 서명한 AAB를 올린다.
 - 할 일:
-  - [ ] 업로드 키스토어(.jks) 생성 (유효기간 25년 이상 권장 [확인])
+  - [ ] 업로드 키스토어(.jks) 생성 (유효기간 25년 이상 권장 [확인]) — 절차는 `signing-key-guide.md`, 비밀번호·보관 결정 후 생성
   - [ ] 키스토어 파일과 비밀번호를 안전한 곳에 백업 — 분실 시 업로드 키 재설정 절차가 필요해 번거롭다 [제안]
-  - [ ] 패키지 이름(applicationId) 확정 — 첫 업로드 후 변경 불가 [확인]. 예: `com.<개발자>.starexpedition` [제안]
+  - [x] 패키지 이름(applicationId) 확정: `com.ramiuss.spaceexpedition` — 첫 업로드 후 변경 불가 [확인]
   - [ ] versionCode는 업로드마다 증가시킬 것 [확인]
-- [확인] 타겟 API 수준: **2026-08-31부터 신규 앱·업데이트는 Android 16(API 36) 이상** 타겟 필수. 빌드 설정에서 targetSdk 36 이상인지 확인할 것.
+- [확인] 타겟 API 수준: **2026-08-31부터 신규 앱·업데이트는 Android 16(API 36) 이상** 타겟 필수. 현재 targetSdk 36으로 충족.
 
 ## 3. 스토어 등록정보
 
 - [ ] 앱 이름 / 짧은 설명 / 자세한 설명 입력 (`store-listing-ko.md` 사용)
 - [ ] 아이콘 512×512, 피처 그래픽 1024×500, 스크린샷 최소 2장(게임은 3장 이상 권장) 업로드
 - [ ] 카테고리: 게임 > 캐주얼 [제안], 태그 최대 5개 선택
-- [ ] 지원 이메일 등록 (필수)
-- [ ] 개인정보처리방침 URL 등록 (필수, 수집 없어도 필요 [확인])
+- [ ] 지원 이메일 등록 (필수) — 문의 이메일과 함께 결정 필요
+- [x] 개인정보처리방침 게시: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html
+- [ ] 개인정보처리방침 URL을 Play Console에 등록 (필수, 수집 없어도 필요 [확인]) — 문의 이메일 교체 후 등록
 
 ## 4. 앱 콘텐츠 선언 (App content)
 
@@ -120,10 +136,13 @@
 - [ ] 신원 확인 서류 제출, Android 기기 확인 완료
 
 ### 단계 2 — 앱 준비
-- [ ] 패키지 이름 확정, 업로드 키스토어 생성·백업
-- [ ] targetSdk 36 이상으로 AAB 빌드, 실기기 테스트
-- [ ] 개인정보처리방침 GitHub Pages 등에 게시, URL 확보
-- [ ] 아이콘·피처 그래픽·스크린샷 제작
+- [x] 패키지 이름 확정 (`com.ramiuss.spaceexpedition`)
+- [ ] 업로드 키스토어 생성·백업 (`signing-key-guide.md` 참고, 비밀번호·보관 결정 필요)
+- [x] 디버그 APK 실기기 확인 완료, targetSdk 36
+- [ ] 서명된 AAB 빌드 (출시 워크플로 웹 추가 + GitHub Secrets 등록 후 `bundleRelease`)
+- [x] 개인정보처리방침 GitHub Pages 게시, URL 확보: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html
+- [ ] 문의 이메일·개발자 이름 확정 후 방침 게시본 교체
+- [ ] 피처 그래픽·스크린샷 제작 (아이콘 512×512는 있음, 나머지 제작 중/미완료)
 
 ### 단계 3 — Console 입력
 - [ ] 앱 만들기 (이름, 게임, 무료)
