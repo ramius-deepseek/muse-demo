@@ -1,0 +1,7 @@
+{
+  "appId": "com.ramiuss.spaceexpedition",
+  "appName": "우주 탐사대 대작전",
+  "webDir": "www",
+  "backgroundColor": "#070b24",
+  "android": { "allowMixedContent": false }
+}
