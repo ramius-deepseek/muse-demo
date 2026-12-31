@@ -1,0 +1,44 @@
+# 우주 탐사대 대작전 Android 디버그 APK 빌드
+# 앱 프로젝트는 app/ 폴더에 있고, 게임 소스는 project-2/에서 동기화한다.
+name: Android Debug APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "project-2/**"
+      - ".github/workflows/android-debug.yml"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm ci
+      - name: Sync game files into www
+        run: npm run sync-www
+      - name: Restore binary files (icons, splash, gradle wrapper)
+        run: node scripts/restore-binaries.mjs
+      - name: Capacitor sync
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: app/android
+        run: bash gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: space-expedition-debug-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
