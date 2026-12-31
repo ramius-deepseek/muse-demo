@@ -1,0 +1,19 @@
+/* 앱 전용: 가로 화면 전체화면 플레이. 세로 안내 오버레이/힌트는 숨긴다. */
+html.native-app #rotateOverlay { display: none !important; }
+html.native-app .portraitHint, html.native-app .portraitInfo { display: none !important; }
+html.native-app body {
+  padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+html.native-app footer { display: none; }
+html.native-app header { margin-bottom: 4px; flex-wrap: nowrap; }
+html.native-app h1 { font-size: 17px; white-space: nowrap; }
+html.native-app h1 span { display: none; }
+html.native-app .hud { flex-wrap: nowrap; gap: 10px; font-size: 14px; }
+html.native-app canvas { border-radius: 8px; }
+@media (orientation: landscape) and (max-height: 540px) {
+  html.native-app .howBody { max-height: 62dvh; }
+  html.native-app .panel { padding: 14px 22px; }
+  html.native-app .gameTitle { font-size: 30px !important; }
+  html.native-app .menuButtons button { padding: 9px 18px; }
+}
