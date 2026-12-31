@@ -9,14 +9,14 @@
 - [x] 디버그 APK 실기기 확인 완료
 - [x] 패키지 이름 확정: `com.ramiuss.spaceexpedition` (appId), targetSdk 36
 - [x] 개인정보처리방침 게시: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html (시행일 2026-12-31, 수집 없음 명시)
-  - [ ] 개발자 이름 확정 후 게시본 반영 (현재 "개발자"로 표기)
-  - [ ] 문의 이메일 확정 후 게시본의 `〈문의 이메일 주소〉` 교체 — Play 제출 전 필수
+  - [x] 개발자 이름 확정: 빵디스튜디오 — 게시본 반영
+  - [x] 문의 이메일 확정: ramiuss3591@gmail.com — 게시본 반영
 - [x] 릴리스 서명 설정 준비: `app/android/app/build.gradle`에 환경변수(`KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`) 기반 signingConfigs.release 추가. 환경변수가 없으면 디버그 빌드에 영향 없음. `bundleRelease`로 AAB 생성 가능
 - [x] 출시 워크플로 파일 준비: `app/store/android-release-workflow.yml` (로컬 `.github/workflows/android-release.yml` 사본 동일)
   - [ ] **웹에서 워크플로 추가 필요**: GitHub App에 workflows 권한이 없어 자동 푸시 불가(403). 저장소 웹 UI에서 `.github/workflows/android-release.yml`로 내용 붙여넣어 커밋 (디버그 워크플로 `android-debug.yml`은 이미 웹으로 main에 추가됨)
 - [x] 서명 키 가이드 작성: `app/store/signing-key-guide.md`
   - [ ] 업로드 키 비밀번호·보관 장소 결정 후 키 생성 (아직 만들지 않음), GitHub Secrets 4개 등록 (`ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`)
-- 그래픽: 아이콘 512×512 있음 (`space-app/resources/icon-512.png`). 피처 그래픽 1024×500과 스크린샷은 제작 중/미완료 — 완료 여부 확인 필요
+- [x] 그래픽 제작 완료: 아이콘 512×512, 피처 그래픽 1024×500, 스크린샷 4장 1920×1080 (`app/store/graphics/`). 스크린샷은 실제 캡처가 아닌 재현 홍보 이미지라 실제 캡처 교체 검토
 - [ ] Play 개발자 계정 등록 (25달러, 신원·기기 확인) — 아직 시작 전
 
 ## 0. 전체 순서 한눈에
@@ -40,7 +40,7 @@
   - 주의 [제안]: 계정 유형은 나중에 바꾸기 어려우므로 처음에 신중히 선택. 개인 계정은 아래 비공개 테스트 요건이 적용된다.
 - [확인] 신원 확인: 법적 이름·주소 확인, 정부 발급 신분증(여권/주민등록증 등)과 본인 명의 결제 수단 제출을 요구받을 수 있다. 승인까지 수 시간~수 일 소요될 수 있다.
 - [확인] 개인 계정은 **Android 기기 확인**도 필요하다: Play Console 모바일 앱을 실제 Android 기기에 설치해 계정 소유자로 로그인·확인(QR 코드 스캔 방식 등).
-- [제안] 등록에 쓰는 Google 계정은 장기 유지할 계정으로 정하고, 2단계 인증을 켜둘 것. 개발자 이름(스토어에 표시됨)은 실명 공개 범위를 고려해 정할 것 — 개인 계정은 법적 이름이 표시될 수 있다 [추정: 표시 이름 정책은 Console에서 확인].
+- [제안] 등록에 쓰는 Google 계정은 장기 유지할 계정으로 정하고, 2단계 인증을 켜둘 것. 개발자 이름은 "빵디스튜디오"으로 확정. 개인 계정은 법적 이름이 함께 표시될 수 있다 [추정: 표시 이름 정책은 Console에서 확인].
 
 ## 2. 앱 서명 (Play App Signing)
 
@@ -58,9 +58,9 @@
 - [ ] 앱 이름 / 짧은 설명 / 자세한 설명 입력 (`store-listing-ko.md` 사용)
 - [ ] 아이콘 512×512, 피처 그래픽 1024×500, 스크린샷 최소 2장(게임은 3장 이상 권장) 업로드
 - [ ] 카테고리: 게임 > 캐주얼 [제안], 태그 최대 5개 선택
-- [ ] 지원 이메일 등록 (필수) — 문의 이메일과 함께 결정 필요
+- [ ] 지원 이메일 등록 (필수) — ramiuss3591@gmail.com 로 확정, Console 입력만 남음
 - [x] 개인정보처리방침 게시: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html
-- [ ] 개인정보처리방침 URL을 Play Console에 등록 (필수, 수집 없어도 필요 [확인]) — 문의 이메일 교체 후 등록
+- [ ] 개인정보처리방침 URL을 Play Console에 등록 (필수, 수집 없어도 필요 [확인]) — 게시본 교체 완료, Console 입력만 남음
 
 ## 4. 앱 콘텐츠 선언 (App content)
 
@@ -141,8 +141,8 @@
 - [x] 디버그 APK 실기기 확인 완료, targetSdk 36
 - [ ] 서명된 AAB 빌드 (출시 워크플로 웹 추가 + GitHub Secrets 등록 후 `bundleRelease`)
 - [x] 개인정보처리방침 GitHub Pages 게시, URL 확보: https://ramius-deepseek.github.io/muse-demo/project-2/privacy.html
-- [ ] 문의 이메일·개발자 이름 확정 후 방침 게시본 교체
-- [ ] 피처 그래픽·스크린샷 제작 (아이콘 512×512는 있음, 나머지 제작 중/미완료)
+- [x] 문의 이메일·개발자 이름 확정 후 방침 게시본 교체 (빵디스튜디오, ramiuss3591@gmail.com)
+- [x] 피처 그래픽·스크린샷 제작 완료 (아이콘 512×512, 피처 그래픽 1024×500, 스크린샷 4장 — `app/store/graphics/`)
 
 ### 단계 3 — Console 입력
 - [ ] 앱 만들기 (이름, 게임, 무료)
