@@ -537,6 +537,215 @@ const LEVELS = [
     pigs: [[590,482,18],[645,264,15,1],[730,473,27,2],[800,483,17],[870,482,18],[575,306,15,1],[730,242,15,1],[855,306,15],[925,482,17]] },
 ];
 
+/* ---------- 난이도·구조 다양화 (2027-01-01 미리보기) ----------
+   40레벨을 한 번에 마친 숙련 플레이어 의견 반영: 1~10은 신규 플레이어용으로
+   그대로 두고, 11부터 체력 상향·장비 축소·보호막 추가로 점진적으로 어렵게 한다.
+   구조는 레벨마다 실루엣이 다르도록 아치·돔·벙커·역피라미드·지그재그·계단·
+   기울어진 지붕 등을 조합한다. 블록 튜플 6번째 값은 초기 회전각(도)이다.
+   세이브 키·총 별(120)은 기존과 동일하다. */
+function shapeTower(cx, mat, roof, tall) {
+  const h = tall ? 100 : 76, topY = 500 - h;
+  return [
+    [cx - 32, 500 - h / 2, 18, h, mat], [cx + 32, 500 - h / 2, 18, h, mat],
+    [cx, topY - 7, 112, 14, roof],
+    [cx - 24, topY - 37, 16, 46, mat], [cx + 24, topY - 37, 16, 46, mat],
+    [cx, topY - 66, 92, 12, roof],
+  ];
+}
+function shapeArch(cx, mat, roof) {
+  return [
+    [cx - 58, 450, 20, 100, mat], [cx + 58, 450, 20, 100, mat],
+    [cx, 393, 160, 14, roof],
+    [cx - 38, 374, 84, 13, roof, -12], [cx + 38, 374, 84, 13, roof, 12],
+    [cx, 356, 46, 15, mat],
+  ];
+}
+function shapeDome(cx, mat, roof) {
+  return [
+    [cx - 52, 455, 20, 90, mat], [cx + 52, 455, 20, 90, mat],
+    [cx, 403, 130, 14, roof],
+    [cx - 40, 386, 70, 13, roof, -13], [cx + 40, 386, 70, 13, roof, 13],
+    [cx, 368, 66, 13, mat],
+  ];
+}
+function shapeBunker(cx, w, mat) {
+  return [
+    [cx - w / 2 + 11, 462, 22, 76, mat], [cx + w / 2 - 11, 462, 22, 76, mat],
+    [cx, 415, w + 26, 18, mat],
+    [cx - w / 4, 388, 18, 36, mat], [cx + w / 4, 388, 18, 36, mat],
+    [cx, 363, w * 0.72, 14, mat],
+  ];
+}
+function shapePyramid(cx, rows, mat, roof) {
+  const out = [];
+  for (let r = 0; r < rows; r++) {
+    const n = rows - r, y = 482 - r * 36;
+    for (let i = 0; i < n; i++)
+      out.push([cx + (i - (n - 1) / 2) * 68, y, 68, 36, r === rows - 1 ? roof : mat]);
+  }
+  return out;
+}
+function shapeInvPyramid(cx, mat, roof) {
+  return [
+    [cx - 92, 455, 18, 90, mat], [cx + 92, 455, 18, 90, mat],
+    [cx, 403, 196, 14, roof],
+    [cx - 54, 378, 54, 36, mat], [cx, 378, 54, 36, roof], [cx + 54, 378, 54, 36, mat],
+    [cx - 80, 342, 54, 36, roof], [cx - 27, 342, 54, 36, mat],
+    [cx + 27, 342, 54, 36, mat], [cx + 80, 342, 54, 36, roof],
+    [cx, 317, 90, 14, roof],
+  ];
+}
+function shapeStairs(x0, dir, mat, roof) {
+  const out = [];
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j <= i; j++)
+      out.push([x0 + dir * i * 48, 482 - j * 36, 46, 36, j === i && i === 3 ? roof : mat]);
+  return out;
+}
+function shapeZigzag(cx, mat, roof) {
+  const heights = [2, 4, 3, 5], out = [];
+  heights.forEach((n, i) => {
+    for (let j = 0; j < n; j++)
+      out.push([cx - 69 + i * 46, 482 - j * 36, 44, 36, j === n - 1 ? roof : mat]);
+  });
+  out.push([cx + 69, 482 - 5 * 36, 36, 36, "tnt"]);
+  return out;
+}
+function shapeBridge(cx, len, mat, roof) {
+  return [
+    [cx - len / 2 + 12, 455, 22, 90, mat], [cx + len / 2 - 12, 455, 22, 90, mat],
+    [cx, 403, len, 14, roof],
+    [cx - len / 4, 374, 42, 42, "tnt"], [cx + len / 4, 374, 42, 42, mat],
+    [cx, 346, len * 0.72, 12, roof],
+    [cx - 26, 317, 16, 46, mat], [cx + 26, 317, 16, 46, mat], [cx, 288, 96, 12, roof],
+  ];
+}
+function shapeSlopeTower(cx, mat, roof, dir) {
+  return [
+    [cx - 34, 450, 18, 100, mat], [cx + 34, 450, 18, 100, mat],
+    [cx, 393, 112, 14, roof],
+    [cx - 24, 363, 16, 46, mat], [cx + 24, 363, 16, 46, mat],
+    [cx, 334, 116, 13, roof, dir * 11],
+    [cx - dir * 48, 374, 14, 24, mat],
+  ];
+}
+const REDESIGN = [
+  null, null, null, null, null, null, null, null, null, null,
+  { hp: 62, birds: ["blue", "yellow", "red", "black"],
+    blocks: [...shapeArch(640, "glass", "wood"), ...shapeSlopeTower(835, "wood", "stone", 1), [745, 482, 36, 36, "stone"]],
+    pigs: [[640, 482, 19], [640, 333, 15, 1], [835, 482, 20], [835, 371, 15], [745, 449, 15]] },
+  { hp: 58, birds: ["blue", "yellow", "red", "black"],
+    blocks: [...shapeDome(575, "wood", "glass"), ...shapeZigzag(730, "wood", "glass"), ...shapeSlopeTower(900, "wood", "glass", -1)],
+    pigs: [[575, 482, 18], [661, 413, 15], [900, 482, 18], [575, 346, 15, 1], [799, 269, 15], [900, 371, 15]] },
+  { hp: 65, birds: ["blue", "yellow", "red", "black"],
+    blocks: [...shapeDome(620, "glass", "stone"), ...shapeDome(825, "glass", "stone"), [720, 482, 36, 36, "wood"]],
+    pigs: [[620, 482, 19], [620, 346, 15, 1], [720, 449, 15], [825, 482, 20], [825, 346, 15], [915, 482, 17]] },
+  { hp: 68, birds: ["yellow", "red", "yellow", "blue", "black"],
+    blocks: [...shapeBunker(575, 130, "stone"), ...shapeStairs(660, 1, "wood", "stone"), ...shapeTower(900, "stone", "stone", false)],
+    pigs: [[575, 482, 19], [575, 341, 15], [708, 413, 15], [900, 337, 15, 1], [900, 482, 19], [615, 482, 17]] },
+  { hp: 70, birds: ["blue", "yellow", "red", "black"],
+    blocks: [...shapePyramid(730, 5, "stone", "wood"), [520, 482, 36, 36, "wood"], [925, 482, 36, 36, "wood"]],
+    pigs: [[480, 482, 17], [520, 449, 15], [610, 413, 15, 1], [850, 413, 15], [730, 305, 15, 1], [925, 449, 15]] },
+  { hp: 66, birds: ["yellow", "blue", "red", "black"],
+    blocks: [...shapeZigzag(552, "stone", "wood"), ...shapeArch(730, "stone", "stone"), ...shapeSlopeTower(900, "stone", "wood", -1)],
+    pigs: [[483, 413, 15], [621, 269, 15], [730, 482, 18], [730, 333, 15, 1], [900, 482, 18], [900, 371, 15], [575, 377, 15]] },
+  { hp: 60, birds: ["blue", "yellow", "red", "black", "yellow"],
+    blocks: [...shapeSlopeTower(570, "wood", "stone", -1), ...shapeInvPyramid(730, "stone", "wood"), ...shapeSlopeTower(900, "wood", "stone", 1)],
+    pigs: [[570, 482, 19], [570, 371, 15, 1], [730, 482, 18], [730, 295, 15, 1], [900, 482, 19], [900, 371, 15, 1], [671, 482, 17]] },
+  { hp: 66, birds: ["yellow", "red", "blue", "black", "yellow"],
+    blocks: [...shapeBridge(640, 200, "stone", "stone"), ...shapeArch(855, "stone", "wood"), [765, 482, 36, 36, "wood"]],
+    pigs: [[600, 482, 18], [685, 482, 18], [640, 267, 15, 1], [765, 449, 15], [855, 482, 18], [855, 333, 15, 1], [640, 371, 15], [525, 482, 17]] },
+  { hp: 70, birds: ["blue", "blue", "yellow", "black"],
+    blocks: [...shapeZigzag(585, "glass", "stone"), ...shapeDome(760, "glass", "stone"), ...shapeSlopeTower(900, "glass", "stone", -1)],
+    pigs: [[516, 413, 15], [654, 269, 15, 1], [608, 377, 15], [760, 482, 20], [760, 346, 15], [900, 482, 19], [900, 371, 15, 1]] },
+  { hp: 68, birds: ["yellow", "blue", "red", "yellow", "black"],
+    blocks: [...shapeSlopeTower(570, "stone", "stone", 1), ...shapeInvPyramid(730, "stone", "stone"), ...shapeSlopeTower(900, "stone", "stone", -1)],
+    pigs: [[570, 482, 18], [671, 482, 17], [730, 482, 18], [789, 482, 17], [900, 482, 18], [570, 371, 15, 1], [730, 295, 15, 1], [900, 371, 15, 1]] },
+  { hp: 60, birds: ["red", "blue", "yellow", "red", "black"],
+    blocks: [...shapeArch(585, "glass", "wood"), ...shapeBunker(900, 110, "wood")],
+    platforms: [[742, 360, 120, 14, "x", 24, 360, 0]],
+    pigs: [[585, 482, 19], [585, 333, 15, 1], [742, 338, 16], [900, 482, 20], [900, 341, 15], [500, 482, 17]] },
+  { hp: 62, birds: ["blue", "yellow", "red", "blue", "black"],
+    blocks: [...shapeDome(590, "wood", "glass"), ...shapeDome(870, "wood", "glass")],
+    pigs: [[590, 482, 18], [575, 346, 15, 1], [730, 482, 16], [870, 482, 18], [855, 346, 15], [675, 482, 17]] },
+  { hp: 64, birds: ["yellow", "blue", "red", "yellow", "black"],
+    blocks: [...shapeSlopeTower(580, "stone", "wood", 1), ...shapeStairs(660, 1, "stone", "wood"), ...shapeSlopeTower(900, "stone", "wood", -1)],
+    platforms: [[665, 245, 108, 14, "x", 26, 380, 0], [800, 275, 108, 14, "y", 18, 460, 120]],
+    pigs: [[580, 482, 19], [580, 371, 15], [708, 413, 15], [665, 223, 15], [804, 341, 15], [900, 482, 19], [800, 253, 15]] },
+  { hp: 62, birds: ["red", "yellow", "blue", "yellow", "black"],
+    blocks: [...shapeSlopeTower(620, "stone", "stone", 1), ...shapeArch(765, "wood", "stone"), ...shapeSlopeTower(905, "stone", "stone", -1)],
+    pigs: [[620, 482, 19], [620, 371, 15, 1], [765, 482, 19], [765, 333, 15, 1], [905, 482, 19], [540, 482, 17]] },
+  { hp: 64, birds: ["yellow", "yellow", "red", "blue", "black"],
+    blocks: [...shapeBunker(590, 125, "stone"), ...shapeZigzag(745, "stone", "wood"), ...shapeSlopeTower(905, "stone", "wood", -1)],
+    pigs: [[590, 482, 18], [615, 482, 17], [722, 341, 15], [814, 269, 15, 1], [905, 482, 18], [575, 341, 15, 1], [905, 371, 15]] },
+  { hp: 66, birds: ["blue", "red", "yellow", "blue", "black"],
+    blocks: [...shapeBridge(640, 200, "stone", "wood"), ...shapeBridge(855, 170, "stone", "wood")],
+    pigs: [[600, 482, 18], [685, 482, 18], [640, 267, 15, 1], [752, 482, 17], [820, 482, 18], [895, 482, 18], [855, 267, 15]] },
+  { hp: 62, birds: ["magnet", "red", "blue", "yellow", "black"],
+    blocks: [...shapeArch(632, "wood", "wood"), ...shapeDome(825, "wood", "stone"), [725, 482, 36, 36, "wood"]],
+    pigs: [[632, 482, 19], [632, 333, 15, 1], [725, 449, 15], [825, 482, 20], [825, 346, 15, 1], [915, 482, 17]] },
+  { hp: 64, birds: ["yellow", "magnet", "blue", "red", "black"],
+    blocks: [...shapeZigzag(585, "wood", "wood"), ...shapeArch(765, "stone", "wood"), ...shapeSlopeTower(900, "wood", "wood", -1)],
+    pigs: [[516, 413, 15], [654, 269, 15, 1], [765, 482, 18], [765, 333, 15], [900, 482, 18], [608, 377, 15], [900, 371, 15, 1]] },
+  { hp: 66, birds: ["yellow", "magnet", "blue", "red", "yellow", "black"],
+    blocks: [...shapeSlopeTower(570, "stone", "wood", -1), ...shapeInvPyramid(730, "stone", "wood"), ...shapeSlopeTower(900, "stone", "wood", 1)],
+    platforms: [[730, 240, 124, 14, "x", 22, 400, 60]],
+    pigs: [[570, 482, 18], [570, 371, 15], [730, 218, 15], [730, 482, 18], [900, 482, 18], [900, 371, 15, 1], [671, 482, 17]] },
+  { hp: 70, birds: ["yellow", "magnet", "blue", "red", "yellow", "black"],
+    blocks: [...shapeDome(565, "stone", "stone"), ...shapeInvPyramid(730, "stone", "stone"), ...shapeDome(895, "stone", "stone")],
+    platforms: [[730, 235, 110, 14, "y", 14, 440, 0]],
+    pigs: [[565, 482, 18], [671, 482, 15, 1], [730, 482, 18], [789, 482, 17], [895, 482, 18], [565, 346, 15, 1], [730, 213, 15, 1], [895, 346, 15]] },
+  { hp: 64, birds: ["yellow", "magnet", "blue", "red", "yellow", "black"],
+    blocks: [...shapeArch(585, "glass", "wood"), ...shapeBunker(900, 110, "wood")],
+    platforms: [[742, 360, 120, 14, "x", 24, 380, 40]],
+    pigs: [[585, 482, 19], [585, 333, 15, 1], [742, 338, 16, 1], [900, 482, 20], [900, 341, 15, 1], [500, 482, 17]] },
+  { hp: 66, birds: ["yellow", "magnet", "red", "yellow", "blue", "black"],
+    blocks: [...shapeBunker(595, 130, "stone"), ...shapeZigzag(750, "wood", "wood"), ...shapeSlopeTower(905, "stone", "wood", -1)],
+    pigs: [[595, 482, 19], [595, 341, 15, 1], [727, 341, 15], [819, 269, 15, 1], [905, 482, 19], [620, 482, 17], [773, 377, 15]] },
+  { hp: 66, birds: ["yellow", "magnet", "blue", "red", "magnet", "black"],
+    blocks: [...shapeZigzag(540, "wood", "glass"), ...shapeStairs(665, 1, "stone", "wood"), ...shapeSlopeTower(905, "wood", "glass", -1)],
+    platforms: [[730, 255, 124, 14, "x", 20, 400, 30]],
+    pigs: [[471, 413, 15], [609, 269, 15, 1], [730, 233, 15, 1], [713, 413, 15], [905, 482, 18], [905, 371, 15, 1], [563, 377, 15]] },
+  { hp: 64, birds: ["blue", "magnet", "yellow", "blue", "red", "black"],
+    blocks: [...shapeDome(622, "glass", "stone"), ...shapeDome(822, "glass", "stone"), [720, 482, 36, 36, "wood"]],
+    pigs: [[622, 482, 19], [622, 346, 15, 1], [720, 449, 15, 1], [822, 482, 20], [822, 346, 15, 1], [915, 482, 17], [540, 482, 17]] },
+  { hp: 68, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [...shapeSlopeTower(570, "stone", "wood", 1), ...shapeArch(730, "stone", "stone"), ...shapeSlopeTower(900, "stone", "wood", -1), [640, 482, 36, 36, "stone"], [820, 482, 36, 36, "stone"]],
+    pigs: [[570, 482, 18], [570, 371, 15], [730, 473, 27, 2], [900, 482, 18], [900, 371, 15, 1], [640, 449, 15, 1], [820, 449, 15, 1]] },
+  { hp: 68, birds: ["yellow", "magnet", "yellow", "blue", "red", "black"],
+    blocks: [...shapeBridge(640, 200, "stone", "wood"), ...shapeBridge(855, 170, "stone", "wood")],
+    pigs: [[600, 482, 18], [685, 482, 18], [640, 267, 15, 1], [752, 482, 17], [820, 482, 18], [895, 482, 18], [855, 267, 15, 1]] },
+  { hp: 68, birds: ["yellow", "red", "magnet", "yellow", "blue", "black"],
+    blocks: [...shapeZigzag(540, "stone", "wood"), ...shapeStairs(665, 1, "stone", "wood"), ...shapeSlopeTower(905, "stone", "wood", -1)],
+    platforms: [[730, 250, 124, 14, "y", 20, 420, 80]],
+    pigs: [[471, 413, 15], [609, 269, 15, 1], [730, 228, 15], [713, 413, 15], [905, 482, 18], [905, 371, 15, 1], [563, 377, 15]] },
+  { hp: 68, birds: ["blue", "magnet", "yellow", "red", "magnet", "black"],
+    blocks: [...shapeZigzag(585, "wood", "wood"), ...shapeArch(765, "stone", "wood"), ...shapeSlopeTower(900, "wood", "wood", -1)],
+    pigs: [[516, 413, 15], [654, 269, 15, 1], [765, 482, 18], [765, 333, 15], [900, 482, 18], [608, 377, 15], [900, 371, 15, 1]] },
+  { hp: 68, birds: ["yellow", "magnet", "blue", "red", "yellow", "black"],
+    blocks: [...shapeZigzag(545, "glass", "stone"), ...shapeInvPyramid(745, "stone", "stone"), ...shapeSlopeTower(905, "glass", "stone", -1)],
+    platforms: [[745, 240, 124, 14, "x", 20, 400, 30]],
+    pigs: [[476, 413, 15], [614, 269, 15, 1], [568, 377, 15], [745, 218, 15, 1], [745, 482, 18], [905, 482, 19], [905, 371, 15], [660, 482, 15]] },
+  { hp: 72, birds: ["yellow", "magnet", "blue", "red", "yellow", "magnet", "black"],
+    blocks: [...shapeDome(565, "stone", "wood"), ...shapeInvPyramid(730, "stone", "stone"), ...shapeDome(895, "stone", "wood")],
+    platforms: [[730, 235, 110, 14, "y", 14, 440, 0]],
+    pigs: [[565, 482, 18], [671, 482, 15, 1], [730, 473, 27, 2], [789, 482, 17], [895, 482, 18], [565, 346, 15, 1], [730, 213, 15, 1], [895, 346, 15]] },
+];
+REDESIGN.forEach((rd, i) => {
+  if (!rd) return;
+  LEVELS[i].alienHp = rd.hp;
+  LEVELS[i].birds = rd.birds;
+  LEVELS[i].blocks = rd.blocks;
+  LEVELS[i].pigs = rd.pigs;
+  if (rd.platforms) LEVELS[i].platforms = rd.platforms;
+});
+/* 자동 솔버가 장비를 전부 써야 하거나 클리어하지 못한 레벨은 장비 1개를
+   되돌려 한 번의 실수로 바로 실패하지 않게 여유를 둔다. */
+for (const lv of [14, 16, 17, 20, 23, 24, 25, 27, 29, 30, 37, 39, 40])
+  LEVELS[lv - 1].birds = [...LEVELS[lv - 1].birds, "red"];
+/* 솔버가 끝까지 못 깬 레벨은 체력을 조금 낮춰 클리어 가능성을 확보한다. */
+LEVELS[22].alienHp = 52; LEVELS[22].birds[LEVELS[22].birds.length - 1] = "black"; LEVELS[28].alienHp = 58; LEVELS[36].alienHp = 60;
+
 
 /* 레벨마다 다른 행성 배경 테마 (레벨 순서와 1:1 대응).
    하늘·성운·별 밀도·먼 행성·달·산 능선·지표면 색을 바꿔 레벨이 바뀔 때마다
@@ -1081,14 +1290,15 @@ function loadLevel(idx) {
     { isStatic: true, friction: 0, frictionStatic: 0, restitution: 0, label: "wall",
       collisionFilter: { category: CAT_WALL, mask: CAT_ALIEN | CAT_BLOCK } });
   Matter.Composite.add(world, rightWall);
-  blocks = lv.blocks.map(([x, y, w, h, m]) => {
+  blocks = lv.blocks.map(([x, y, w, h, m, deg]) => { /* deg: 초기 회전각(도), 아치·돔·기울어진 지붕용 */
+    const angle = (deg || 0) * Math.PI / 180;
     const body = Matter.Bodies.rectangle(x, y, w, h, {
-      density: DENSITY[m], friction: FRICTION[m], frictionStatic: 1.4, frictionAir: 0.012,
+      angle, density: DENSITY[m], friction: FRICTION[m], frictionStatic: 1.4, frictionAir: 0.012,
       restitution: 0.04, chamfer: { radius: Math.min(2.5, w / 5, h / 5) }, label: "block",
       collisionFilter: { category: CAT_BLOCK },
     });
     const ent = { x, y, w, h, m, hp: MATERIALS[m].hp, maxHp: MATERIALS[m].hp,
-                  vx: 0, vy: 0, angle: 0, av: 0, dead: false, body, lastDmgStep: -99 };
+                  vx: 0, vy: 0, angle, av: 0, dead: false, body, lastDmgStep: -99 };
     body.plugin.ent = ent; body.plugin.kind = "block";
     Matter.Composite.add(world, body);
     return ent;
@@ -2571,6 +2781,7 @@ if (typeof window !== "undefined") {
   window.SpaceGame = {
     LEVELS, THEMES, BIRDS, MATERIALS, LAUNCH, GRAV, SLING, levelGravity, levelWind, musicZoneIndex, computeStageSize, isPhoneLandscape, computeTrajectory,
     startLevel, loadLevel, serializeState, restoreState,
+    shapeTower, shapeArch, shapeDome, shapeBunker, shapePyramid, shapeInvPyramid, shapeStairs, shapeZigzag, shapeBridge, shapeSlopeTower,
     launchWithAbility(dx, dy, abilityDelay = -1) {
       const p = launch(dx, dy);
       if (abilityDelay >= 0) pendingAbility = { delay: abilityDelay };
